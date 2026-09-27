@@ -60,12 +60,25 @@ impl AmCacheParserFactory {
     /// `HiveRegistryReader::other_hive_root` can), and wraps the result in an owned
     /// [`AmCacheReader`].
     fn discover(ctx: &ParseContext<'_>) -> ForensicResult<AmCacheReader> {
-        let fs = ctx
-            .vfs()
-            .ok_or_else(|| ForensicError::missing_data("FileSystem source required", CompactString::const_new("AmCacheParserFactory")))?;
+        let fs = ctx.vfs().ok_or_else(|| {
+            ForensicError::missing_data(
+                "FileSystem source required",
+                CompactString::const_new("AmCacheParserFactory"),
+            )
+        })?;
         let mut findings = Vec::new();
-        let hive_file = open_hive_with_logs(fs, FPath::new(AMCACHE_HIVE_DIR), AMCACHE_HIVE_NAME, &mut findings)
-            .ok_or_else(|| ForensicError::missing_data("Amcache.hve not found", CompactString::const_new("AmCacheParserFactory")))?;
+        let hive_file = open_hive_with_logs(
+            fs,
+            FPath::new(AMCACHE_HIVE_DIR),
+            AMCACHE_HIVE_NAME,
+            &mut findings,
+        )
+        .ok_or_else(|| {
+            ForensicError::missing_data(
+                "Amcache.hve not found",
+                CompactString::const_new("AmCacheParserFactory"),
+            )
+        })?;
 
         let mut hive_reader = HiveRegistryReader::new();
         hive_reader.add_other("Amcache", hive_file);
@@ -88,7 +101,9 @@ impl ArtifactParserFactory for AmCacheParserFactory {
     fn open(&self, ctx: &ParseContext<'_>) -> ForensicResult<ParserRun> {
         let amcache = Self::discover(ctx)?;
         let host = ctx.host().to_string();
-        let source = ctx.register_source(SourceKey::Path(format!(r"{AMCACHE_HIVE_DIR}\{AMCACHE_HIVE_NAME}")));
+        let source = ctx.register_source(SourceKey::Path(format!(
+            r"{AMCACHE_HIVE_DIR}\{AMCACHE_HIVE_NAME}"
+        )));
         let acquisition = ctx.acquisition();
 
         // Each `.xxx()` call below returns an owned iterator (its `OwnedRegKey` holds its
@@ -177,13 +192,21 @@ fn set_timestamp(data: &mut ForensicData, timestamp: Option<ForensicTimestamp>) 
     }
 }
 
-fn map_application(host: &str, source: &SourceHandle, acquisition: Acquisition, app: InventoryApplication) -> ForensicData {
+fn map_application(
+    host: &str,
+    source: &SourceHandle,
+    acquisition: Acquisition,
+    app: InventoryApplication,
+) -> ForensicData {
     let provenance = source.mint(acquisition, Recovery::Allocated);
     let mut data = ForensicData::new(host, RegistryArtifacts::AmCache.into(), provenance);
     data.set("amcache.record_type", "InventoryApplication");
     set_timestamp(&mut data, app.timestamp);
     data.set("amcache.application.program_id", app.program_id);
-    data.set("amcache.application.program_instance_id", app.program_instance_id);
+    data.set(
+        "amcache.application.program_instance_id",
+        app.program_instance_id,
+    );
     data.set("amcache.application.name", app.name);
     data.set("amcache.application.version", app.version);
     data.set("amcache.application.publisher", app.publisher);
@@ -194,25 +217,48 @@ fn map_application(host: &str, source: &SourceHandle, acquisition: Acquisition, 
     data.set("amcache.application.msi_package_code", app.msi_package_code);
     data.set("amcache.application.msi_product_code", app.msi_product_code);
     data.set("amcache.application.hidden_arp", app.hidden_arp as u64);
-    data.set("amcache.application.inbox_modern_app", app.inbox_modern_app as u64);
-    data.set("amcache.application.os_version_at_install_time", app.os_version_at_install_time);
+    data.set(
+        "amcache.application.inbox_modern_app",
+        app.inbox_modern_app as u64,
+    );
+    data.set(
+        "amcache.application.os_version_at_install_time",
+        app.os_version_at_install_time,
+    );
     data.set("amcache.application.install_date", app.install_date);
-    data.set("amcache.application.package_full_name", app.package_full_name);
+    data.set(
+        "amcache.application.package_full_name",
+        app.package_full_name,
+    );
     data.set("amcache.application.manifest_path", app.manifest_path);
-    data.set("amcache.application.bundle_manifest_path", app.bundle_manifest_path);
+    data.set(
+        "amcache.application.bundle_manifest_path",
+        app.bundle_manifest_path,
+    );
     data.set("amcache.application.root_dir_path", app.root_dir_path);
     data.set("amcache.application.uninstall_string", app.uninstall_string);
-    data.set("amcache.application.registry_key_path", app.registry_key_path);
+    data.set(
+        "amcache.application.registry_key_path",
+        app.registry_key_path,
+    );
     data
 }
 
-fn map_application_file(host: &str, source: &SourceHandle, acquisition: Acquisition, file: InventoryApplicationFile) -> ForensicData {
+fn map_application_file(
+    host: &str,
+    source: &SourceHandle,
+    acquisition: Acquisition,
+    file: InventoryApplicationFile,
+) -> ForensicData {
     let provenance = source.mint(acquisition, Recovery::Allocated);
     let mut data = ForensicData::new(host, RegistryArtifacts::AmCache.into(), provenance);
     data.set("amcache.record_type", "InventoryApplicationFile");
     set_timestamp(&mut data, file.timestamp);
     data.set("amcache.application_file.path", file.path);
-    data.set("amcache.application_file.product_version", file.product_version);
+    data.set(
+        "amcache.application_file.product_version",
+        file.product_version,
+    );
     data.set("amcache.application_file.product_name", file.product_name);
     data.set("amcache.application_file.program_id", file.program_id);
     data.set("amcache.application_file.hash", file.hash);
@@ -225,7 +271,12 @@ fn map_application_file(host: &str, source: &SourceHandle, acquisition: Acquisit
     data
 }
 
-fn map_application_shortcut(host: &str, source: &SourceHandle, acquisition: Acquisition, shortcut: InventoryApplicationShortcut) -> ForensicData {
+fn map_application_shortcut(
+    host: &str,
+    source: &SourceHandle,
+    acquisition: Acquisition,
+    shortcut: InventoryApplicationShortcut,
+) -> ForensicData {
     let provenance = source.mint(acquisition, Recovery::Allocated);
     let mut data = ForensicData::new(host, RegistryArtifacts::AmCache.into(), provenance);
     data.set("amcache.record_type", "InventoryApplicationShortcut");
@@ -237,55 +288,127 @@ fn map_application_shortcut(host: &str, source: &SourceHandle, acquisition: Acqu
     data
 }
 
-fn map_device_container(host: &str, source: &SourceHandle, acquisition: Acquisition, device: InventoryDeviceContainer) -> ForensicData {
+fn map_device_container(
+    host: &str,
+    source: &SourceHandle,
+    acquisition: Acquisition,
+    device: InventoryDeviceContainer,
+) -> ForensicData {
     let provenance = source.mint(acquisition, Recovery::Allocated);
     let mut data = ForensicData::new(host, RegistryArtifacts::AmCache.into(), provenance);
     data.set("amcache.record_type", "InventoryDeviceContainer");
     set_timestamp(&mut data, device.timestamp);
     data.set("amcache.device_container.model_name", device.model_name);
-    data.set("amcache.device_container.friendly_name", device.friendly_name);
+    data.set(
+        "amcache.device_container.friendly_name",
+        device.friendly_name,
+    );
     data.set("amcache.device_container.model_number", device.model_number);
     data.set("amcache.device_container.manufacturer", device.manufacturer);
     data.set("amcache.device_container.model_id", device.model_id);
-    data.set("amcache.device_container.primary_category", device.primary_category);
+    data.set(
+        "amcache.device_container.primary_category",
+        device.primary_category,
+    );
     data.set("amcache.device_container.categories", device.categories);
-    data.set("amcache.device_container.is_machine_container", device.is_machine_container as u64);
-    data.set("amcache.device_container.discovery_method", device.discovery_method as u64);
-    data.set("amcache.device_container.is_connected", device.is_connected as u64);
-    data.set("amcache.device_container.is_active", device.is_active as u64);
-    data.set("amcache.device_container.is_paired", device.is_paired as u64);
-    data.set("amcache.device_container.is_networked", device.is_networked as u64);
+    data.set(
+        "amcache.device_container.is_machine_container",
+        device.is_machine_container as u64,
+    );
+    data.set(
+        "amcache.device_container.discovery_method",
+        device.discovery_method as u64,
+    );
+    data.set(
+        "amcache.device_container.is_connected",
+        device.is_connected as u64,
+    );
+    data.set(
+        "amcache.device_container.is_active",
+        device.is_active as u64,
+    );
+    data.set(
+        "amcache.device_container.is_paired",
+        device.is_paired as u64,
+    );
+    data.set(
+        "amcache.device_container.is_networked",
+        device.is_networked as u64,
+    );
     data.set("amcache.device_container.state", device.state as u64);
     data
 }
 
-fn map_driver_binary(host: &str, source: &SourceHandle, acquisition: Acquisition, driver: InventoryDriverBinary) -> ForensicData {
+fn map_driver_binary(
+    host: &str,
+    source: &SourceHandle,
+    acquisition: Acquisition,
+    driver: InventoryDriverBinary,
+) -> ForensicData {
     let provenance = source.mint(acquisition, Recovery::Allocated);
     let mut data = ForensicData::new(host, RegistryArtifacts::AmCache.into(), provenance);
     data.set("amcache.record_type", "InventoryDriverBinary");
     set_timestamp(&mut data, driver.timestamp);
     data.set("amcache.driver_binary.driver_name", driver.driver_name);
     data.set("amcache.driver_binary.inf", driver.inf);
-    data.set("amcache.driver_binary.driver_version", driver.driver_version);
+    data.set(
+        "amcache.driver_binary.driver_version",
+        driver.driver_version,
+    );
     data.set("amcache.driver_binary.product", driver.product);
-    data.set("amcache.driver_binary.product_version", driver.product_version);
+    data.set(
+        "amcache.driver_binary.product_version",
+        driver.product_version,
+    );
     data.set("amcache.driver_binary.wdf_version", driver.wdf_version);
-    data.set("amcache.driver_binary.driver_company", driver.driver_company);
-    data.set("amcache.driver_binary.driver_package_strong_name", driver.driver_package_strong_name);
+    data.set(
+        "amcache.driver_binary.driver_company",
+        driver.driver_company,
+    );
+    data.set(
+        "amcache.driver_binary.driver_package_strong_name",
+        driver.driver_package_strong_name,
+    );
     data.set("amcache.driver_binary.service", driver.service);
-    data.set("amcache.driver_binary.driver_in_box", driver.driver_in_box as u64);
-    data.set("amcache.driver_binary.driver_signed", driver.driver_signed as u64);
-    data.set("amcache.driver_binary.driver_is_kernel_mode", driver.driver_is_kernel_mode as u64);
+    data.set(
+        "amcache.driver_binary.driver_in_box",
+        driver.driver_in_box as u64,
+    );
+    data.set(
+        "amcache.driver_binary.driver_signed",
+        driver.driver_signed as u64,
+    );
+    data.set(
+        "amcache.driver_binary.driver_is_kernel_mode",
+        driver.driver_is_kernel_mode as u64,
+    );
     data.set("amcache.driver_binary.driver_id", driver.driver_id);
-    data.set("amcache.driver_binary.driver_last_write_time", driver.driver_last_write_time);
-    data.set("amcache.driver_binary.driver_type", driver.driver_type as u64);
-    data.set("amcache.driver_binary.driver_timestamp", driver.driver_timestamp as u64);
-    data.set("amcache.driver_binary.driver_check_sum", driver.driver_check_sum as u64);
+    data.set(
+        "amcache.driver_binary.driver_last_write_time",
+        driver.driver_last_write_time,
+    );
+    data.set(
+        "amcache.driver_binary.driver_type",
+        driver.driver_type as u64,
+    );
+    data.set(
+        "amcache.driver_binary.driver_timestamp",
+        driver.driver_timestamp as u64,
+    );
+    data.set(
+        "amcache.driver_binary.driver_check_sum",
+        driver.driver_check_sum as u64,
+    );
     data.set("amcache.driver_binary.image_size", driver.image_size as u64);
     data
 }
 
-fn map_driver_package(host: &str, source: &SourceHandle, acquisition: Acquisition, pkg: InventoryDriverPackage) -> ForensicData {
+fn map_driver_package(
+    host: &str,
+    source: &SourceHandle,
+    acquisition: Acquisition,
+    pkg: InventoryDriverPackage,
+) -> ForensicData {
     let provenance = source.mint(acquisition, Recovery::Allocated);
     let mut data = ForensicData::new(host, RegistryArtifacts::AmCache.into(), provenance);
     data.set("amcache.record_type", "InventoryDriverPackage");
@@ -297,7 +420,10 @@ fn map_driver_package(host: &str, source: &SourceHandle, acquisition: Acquisitio
     data.set("amcache.driver_package.version", pkg.version);
     data.set("amcache.driver_package.provider", pkg.provider);
     data.set("amcache.driver_package.submission_id", pkg.submission_id);
-    data.set("amcache.driver_package.driver_inbox", pkg.driver_inbox as u64);
+    data.set(
+        "amcache.driver_package.driver_inbox",
+        pkg.driver_inbox as u64,
+    );
     data.set("amcache.driver_package.inf", pkg.inf);
     data.set("amcache.driver_package.flight_ids", pkg.flight_ids);
     data.set("amcache.driver_package.recovery_ids", pkg.recovery_ids);
@@ -307,7 +433,12 @@ fn map_driver_package(host: &str, source: &SourceHandle, acquisition: Acquisitio
     data
 }
 
-fn map_device_pnp(host: &str, source: &SourceHandle, acquisition: Acquisition, dev: InventoryDevicePnp) -> ForensicData {
+fn map_device_pnp(
+    host: &str,
+    source: &SourceHandle,
+    acquisition: Acquisition,
+    dev: InventoryDevicePnp,
+) -> ForensicData {
     let provenance = source.mint(acquisition, Recovery::Allocated);
     let mut data = ForensicData::new(host, RegistryArtifacts::AmCache.into(), provenance);
     data.set("amcache.record_type", "InventoryDevicePnp");
@@ -326,64 +457,137 @@ fn map_device_pnp(host: &str, source: &SourceHandle, acquisition: Acquisition, d
     data.set("amcache.device_pnp.device_state", dev.device_state);
     data.set("amcache.device_pnp.inf", dev.inf);
     data.set("amcache.device_pnp.driver_ver_date", dev.driver_ver_date);
-    data.set("amcache.device_pnp.driver_ver_version", dev.driver_ver_version);
-    data.set("amcache.device_pnp.driver_package_strong_name", dev.driver_package_strong_name);
+    data.set(
+        "amcache.device_pnp.driver_ver_version",
+        dev.driver_ver_version,
+    );
+    data.set(
+        "amcache.device_pnp.driver_package_strong_name",
+        dev.driver_package_strong_name,
+    );
     data.set("amcache.device_pnp.container_id", dev.container_id);
     data.set("amcache.device_pnp.problem_code", dev.problem_code);
     data.set("amcache.device_pnp.provider", dev.provider);
     data.set("amcache.device_pnp.driver_id", dev.driver_id);
-    data.set("amcache.device_pnp.bus_reported_description", dev.bus_reported_description);
+    data.set(
+        "amcache.device_pnp.bus_reported_description",
+        dev.bus_reported_description,
+    );
     data.set("amcache.device_pnp.hwid", dev.hwid);
     data.set("amcache.device_pnp.extended_infs", dev.extended_infs);
     data.set("amcache.device_pnp.comp_id", dev.comp_id);
     data.set("amcache.device_pnp.stack_id", dev.stack_id);
-    data.set("amcache.device_pnp.upper_class_filters", dev.upper_class_filters);
-    data.set("amcache.device_pnp.lower_class_filters", dev.lower_class_filters);
+    data.set(
+        "amcache.device_pnp.upper_class_filters",
+        dev.upper_class_filters,
+    );
+    data.set(
+        "amcache.device_pnp.lower_class_filters",
+        dev.lower_class_filters,
+    );
     data.set("amcache.device_pnp.upper_filters", dev.upper_filters);
     data.set("amcache.device_pnp.lower_filters", dev.lower_filters);
-    data.set("amcache.device_pnp.device_interface_classes", dev.device_interface_classes);
-    data.set("amcache.device_pnp.device_driver_flight_id", dev.device_driver_flight_id);
-    data.set("amcache.device_pnp.device_ext_drivers_flight_ids", dev.device_ext_drivers_flight_ids);
+    data.set(
+        "amcache.device_pnp.device_interface_classes",
+        dev.device_interface_classes,
+    );
+    data.set(
+        "amcache.device_pnp.device_driver_flight_id",
+        dev.device_driver_flight_id,
+    );
+    data.set(
+        "amcache.device_pnp.device_ext_drivers_flight_ids",
+        dev.device_ext_drivers_flight_ids,
+    );
     data.set("amcache.device_pnp.install_date", dev.install_date);
-    data.set("amcache.device_pnp.first_install_date", dev.first_install_date);
-    data.set("amcache.device_pnp.is_machine_container", dev.is_machine_container);
+    data.set(
+        "amcache.device_pnp.first_install_date",
+        dev.first_install_date,
+    );
+    data.set(
+        "amcache.device_pnp.is_machine_container",
+        dev.is_machine_container,
+    );
     data
 }
 
-fn map_device_interface(host: &str, source: &SourceHandle, acquisition: Acquisition, dev: InventoryDeviceInterface) -> ForensicData {
+fn map_device_interface(
+    host: &str,
+    source: &SourceHandle,
+    acquisition: Acquisition,
+    dev: InventoryDeviceInterface,
+) -> ForensicData {
     let provenance = source.mint(acquisition, Recovery::Allocated);
     let mut data = ForensicData::new(host, RegistryArtifacts::AmCache.into(), provenance);
     data.set("amcache.record_type", "InventoryDeviceInterface");
     set_timestamp(&mut data, dev.timestamp);
-    data.set("amcache.device_interface.accelerometer_3d", dev.accelerometer_3d);
-    data.set("amcache.device_interface.activity_detection", dev.activity_detection);
+    data.set(
+        "amcache.device_interface.accelerometer_3d",
+        dev.accelerometer_3d,
+    );
+    data.set(
+        "amcache.device_interface.activity_detection",
+        dev.activity_detection,
+    );
     data.set("amcache.device_interface.ambient_light", dev.ambient_light);
     data.set("amcache.device_interface.barometer", dev.barometer);
     data.set("amcache.device_interface.custom", dev.custom);
-    data.set("amcache.device_interface.floor_elevation", dev.floor_elevation);
-    data.set("amcache.device_interface.geomagnetic_orientation", dev.geomagnetic_orientation);
-    data.set("amcache.device_interface.gravity_vector", dev.gravity_vector);
+    data.set(
+        "amcache.device_interface.floor_elevation",
+        dev.floor_elevation,
+    );
+    data.set(
+        "amcache.device_interface.geomagnetic_orientation",
+        dev.geomagnetic_orientation,
+    );
+    data.set(
+        "amcache.device_interface.gravity_vector",
+        dev.gravity_vector,
+    );
     data.set("amcache.device_interface.gyrometer_3d", dev.gyrometer_3d);
     data.set("amcache.device_interface.humidity", dev.humidity);
-    data.set("amcache.device_interface.linear_accelerometer", dev.linear_accelerometer);
-    data.set("amcache.device_interface.magnetometer_3d", dev.magnetometer_3d);
+    data.set(
+        "amcache.device_interface.linear_accelerometer",
+        dev.linear_accelerometer,
+    );
+    data.set(
+        "amcache.device_interface.magnetometer_3d",
+        dev.magnetometer_3d,
+    );
     data.set("amcache.device_interface.orientation", dev.orientation);
     data.set("amcache.device_interface.pedometer", dev.pedometer);
     data.set("amcache.device_interface.proximity", dev.proximity);
-    data.set("amcache.device_interface.relative_orientation", dev.relative_orientation);
-    data.set("amcache.device_interface.simple_device_orientation", dev.simple_device_orientation);
+    data.set(
+        "amcache.device_interface.relative_orientation",
+        dev.relative_orientation,
+    );
+    data.set(
+        "amcache.device_interface.simple_device_orientation",
+        dev.simple_device_orientation,
+    );
     data.set("amcache.device_interface.temperature", dev.temperature);
     data.set("amcache.device_interface.energy_meter", dev.energy_meter);
     data
 }
 
-fn map_device_usb_hub_class(host: &str, source: &SourceHandle, acquisition: Acquisition, hub: InventoryDeviceUsbHubClass) -> ForensicData {
+fn map_device_usb_hub_class(
+    host: &str,
+    source: &SourceHandle,
+    acquisition: Acquisition,
+    hub: InventoryDeviceUsbHubClass,
+) -> ForensicData {
     let provenance = source.mint(acquisition, Recovery::Allocated);
     let mut data = ForensicData::new(host, RegistryArtifacts::AmCache.into(), provenance);
     data.set("amcache.record_type", "InventoryDeviceUsbHubClass");
     set_timestamp(&mut data, hub.timestamp);
-    data.set("amcache.device_usb_hub_class.total_user_connectable_ports", hub.total_user_connectable_ports as u64);
-    data.set("amcache.device_usb_hub_class.total_user_connectable_type_c_ports", hub.total_user_connectable_type_c_ports as u64);
+    data.set(
+        "amcache.device_usb_hub_class.total_user_connectable_ports",
+        hub.total_user_connectable_ports as u64,
+    );
+    data.set(
+        "amcache.device_usb_hub_class.total_user_connectable_type_c_ports",
+        hub.total_user_connectable_type_c_ports as u64,
+    );
     data.set("amcache.device_usb_hub_class.inf", hub.inf);
     data
 }
@@ -397,7 +601,10 @@ mod tests {
     use super::AmCacheParserFactory;
 
     fn load_vfs() -> Arc<dyn FileSystem> {
-        Arc::new(ChRootFileSystem::new("./artifacts/C", Arc::new(StdVirtualFS::new())))
+        Arc::new(ChRootFileSystem::new(
+            "./artifacts/C",
+            Arc::new(StdVirtualFS::new()),
+        ))
     }
 
     #[derive(Clone, Default)]
@@ -431,7 +638,10 @@ mod tests {
             .build()
             .unwrap();
 
-        let sources = TriageSources::builder().vfs(fs).acquisition(Acquisition::ImageRead).build();
+        let sources = TriageSources::builder()
+            .vfs(fs)
+            .acquisition(Acquisition::ImageRead)
+            .build();
         let result = pipeline.run(&sources).unwrap();
 
         assert!(result.items_processed > 0);
@@ -448,6 +658,9 @@ mod tests {
                 record_types.insert(record_type.to_string());
             }
         }
-        assert!(record_types.len() > 1, "expected multiple AmCache record types, got {record_types:?}");
+        assert!(
+            record_types.len() > 1,
+            "expected multiple AmCache record types, got {record_types:?}"
+        );
     }
 }
