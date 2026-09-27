@@ -10,6 +10,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Three new inventory types, following the same `AmCacheReader` / `AmCacheParserFactory` / `BridgeValue` triple-integration pattern as the original six: `InventoryDevicePnp` (Plug and Play device + driver metadata, 70 entries in the reference fixture), `InventoryDeviceInterface` (per-machine sensor-interface availability flags), and `InventoryDeviceUsbHubClass` (USB hub port counts). `DeviceCensus`, `DriverPackageExtended`, and `InventoryDeviceMediaClass` remain unimplemented — see `ROADMAP.md` for why.
 
 ### Fixed
+- `AmCacheParserFactory` only looked for `C:\Windows\AppCompat\Programs\Amcache.hve`, so a
+  triage collection that keeps the hive elsewhere yielded nothing. When that path is absent it now
+  finds every `Amcache.hve` by name (`frnsc_hive::discovery::find_hives`), registering each under
+  its real path. The hive's integrity findings (a dirty hive with no logs to replay, a bad
+  checksum), which were thrown away, are now `Err` items at the head of the run.
 - `AmCacheParserFactory` dropped a whole category silently when it failed to open (each was
   wrapped in `.into_iter().flatten()`). A category absent from the hive (`KeyNotFound`, older
   Windows builds) still yields nothing; any other failure is now one `Err` item, and the other

@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use forensic_rs::prelude::*;
 use frnsc_hive::reader::{open_hive_with_logs, HiveRegistryReader};
 
@@ -55,37 +57,55 @@ impl AmCacheParserFactory {
         Self::default()
     }
 
-    /// Opens `Amcache.hve` from the `FileSystem` in `ctx`, mounts it as a named "other"
+    /// Where `Amcache.hve` is on `fs`: the conventional path when it exists, else every file of
+    /// that name found by [frnsc_hive::discovery::find_hives] (a triage collection keeps it in
+    /// its own folder), plus the errors met while searching.
+    fn locate(fs: &Arc<dyn FileSystem>) -> (Vec<FPathBuf>, Vec<ForensicError>) {
+        let fixed = FPathBuf::from(format!(r"{AMCACHE_HIVE_DIR}\{AMCACHE_HIVE_NAME}"));
+        if fs.exists(fixed.as_path()) {
+            return (vec![fixed], Vec::new());
+        }
+        let found = frnsc_hive::discovery::find_hives(fs.as_ref());
+        (found.amcache, found.errors)
+    }
+
+    /// Opens the `Amcache.hve` at `path` (with its `.LOG1`/`.LOG2`), mounts it as a named "other"
     /// hive (the generic `Registry` trait has no way to reach a non-standard hive itself — only
     /// `HiveRegistryReader::other_hive_root` can), and wraps the result in an owned
-    /// [`AmCacheReader`].
-    fn discover(ctx: &ParseContext<'_>) -> ForensicResult<AmCacheReader> {
-        let fs = ctx.vfs().ok_or_else(|| {
+    /// [`AmCacheReader`]. Integrity findings go to `findings`.
+    fn open_hive(
+        fs: &Arc<dyn FileSystem>,
+        path: &FPath,
+        findings: &mut Vec<Finding>,
+    ) -> ForensicResult<AmCacheReader> {
+        let dir = path.parent().unwrap_or(FPath::new(""));
+        let name = path.file_name().unwrap_or(AMCACHE_HIVE_NAME);
+        let hive_file = open_hive_with_logs(fs, dir, name, findings).ok_or_else(|| {
             ForensicError::missing_data(
-                "FileSystem source required",
-                CompactString::const_new("AmCacheParserFactory"),
+                "Amcache.hve could not be opened",
+                CompactString::from(path.to_string()),
             )
         })?;
-        let mut findings = Vec::new();
-        let hive_file = open_hive_with_logs(
-            fs,
-            FPath::new(AMCACHE_HIVE_DIR),
-            AMCACHE_HIVE_NAME,
-            &mut findings,
-        )
-        .ok_or_else(|| {
-            ForensicError::missing_data(
-                "Amcache.hve not found",
-                CompactString::const_new("AmCacheParserFactory"),
-            )
-        })?;
-
         let mut hive_reader = HiveRegistryReader::new();
         hive_reader.add_other("Amcache", hive_file);
         let root = hive_reader.other_hive_root("Amcache")?;
-        let registry: std::sync::Arc<dyn Registry> = std::sync::Arc::new(hive_reader);
+        let registry: Arc<dyn Registry> = Arc::new(hive_reader);
         Ok(AmCacheReader::new(registry, root))
     }
+}
+
+/// A hive integrity finding (dirty hive, bad checksum, ...) as a run item: `ParseContext` has no
+/// channel for findings, and the pipeline turns an `Err` item into one.
+fn finding_item(path: &FPath, finding: Finding) -> ForensicResult<ForensicData> {
+    let detail = if finding.description.is_empty() {
+        String::new()
+    } else {
+        format!(": {}", finding.description)
+    };
+    Err(ForensicError::other(
+        "amcache hive",
+        format!("{path}: {}{detail}", finding.title),
+    ))
 }
 
 impl ArtifactParserFactory for AmCacheParserFactory {
@@ -94,76 +114,118 @@ impl ArtifactParserFactory for AmCacheParserFactory {
     }
 
     fn can_parse(&self, ctx: &ParseContext<'_>) -> bool {
-        ctx.vfs()
-            .is_some_and(|fs| fs.exists(&FPath::new(AMCACHE_HIVE_DIR).join(AMCACHE_HIVE_NAME)))
+        ctx.vfs().is_some_and(|fs| !Self::locate(fs).0.is_empty())
     }
 
     fn open(&self, ctx: &ParseContext<'_>) -> ForensicResult<ParserRun> {
-        let amcache = Self::discover(ctx)?;
+        let fs = ctx.vfs().ok_or_else(|| {
+            ForensicError::missing_data(
+                "FileSystem source required",
+                CompactString::const_new("AmCacheParserFactory"),
+            )
+        })?;
+        let (paths, search_errors) = Self::locate(fs);
+        if paths.is_empty() {
+            return Err(ForensicError::missing_data(
+                "Amcache.hve not found",
+                CompactString::const_new("AmCacheParserFactory"),
+            ));
+        }
         let host = ctx.host().to_string();
-        let source = ctx.register_source(SourceKey::Path(format!(
-            r"{AMCACHE_HIVE_DIR}\{AMCACHE_HIVE_NAME}"
-        )));
         let acquisition = ctx.acquisition();
-
-        // Each `.xxx()` call below returns an owned iterator (its `OwnedRegKey` holds its own
-        // `Arc::clone` of the registry), so `amcache` only needs to live for this expression.
-        // A category missing from the hive (older Windows builds lack some) yields nothing; one
-        // that exists but can't be read is one `Err` item, and the other categories go on.
-        let (h, s) = (host.clone(), source.clone());
-        let iter = category(amcache.applications(), move |v| {
-            map_application(&h, &s, acquisition, v)
-        })
-        .chain({
-            let (h, s) = (host.clone(), source.clone());
-            category(amcache.application_files(), move |v| {
-                map_application_file(&h, &s, acquisition, v)
-            })
-        })
-        .chain({
-            let (h, s) = (host.clone(), source.clone());
-            category(amcache.application_shortcuts(), move |v| {
-                map_application_shortcut(&h, &s, acquisition, v)
-            })
-        })
-        .chain({
-            let (h, s) = (host.clone(), source.clone());
-            category(amcache.device_containers(), move |v| {
-                map_device_container(&h, &s, acquisition, v)
-            })
-        })
-        .chain({
-            let (h, s) = (host.clone(), source.clone());
-            category(amcache.driver_binaries(), move |v| {
-                map_driver_binary(&h, &s, acquisition, v)
-            })
-        })
-        .chain({
-            let (h, s) = (host.clone(), source.clone());
-            category(amcache.driver_package(), move |v| {
-                map_driver_package(&h, &s, acquisition, v)
-            })
-        })
-        .chain({
-            let (h, s) = (host.clone(), source.clone());
-            category(amcache.device_pnps(), move |v| {
-                map_device_pnp(&h, &s, acquisition, v)
-            })
-        })
-        .chain({
-            let (h, s) = (host.clone(), source.clone());
-            category(amcache.device_interfaces(), move |v| {
-                map_device_interface(&h, &s, acquisition, v)
-            })
-        })
-        .chain({
-            let (h, s) = (host.clone(), source.clone());
-            category(amcache.device_usb_hub_classes(), move |v| {
-                map_device_usb_hub_class(&h, &s, acquisition, v)
-            })
-        });
-        Ok(ParserRun::pull(iter))
+        // Problems first, so they're not buried after thousands of records.
+        let mut head: Vec<ForensicResult<ForensicData>> =
+            search_errors.into_iter().map(Err).collect();
+        let mut records: Box<dyn Iterator<Item = ForensicResult<ForensicData>>> =
+            Box::new(std::iter::empty());
+        for path in paths {
+            let mut findings = Vec::new();
+            match Self::open_hive(fs, path.as_path(), &mut findings) {
+                Ok(amcache) => {
+                    let source = ctx.register_source(SourceKey::Path(path.to_string()));
+                    records = Box::new(records.chain(hive_records(
+                        amcache,
+                        host.clone(),
+                        source,
+                        acquisition,
+                    )));
+                }
+                Err(e) => head.push(Err(e)),
+            }
+            head.extend(
+                findings
+                    .into_iter()
+                    .map(|f| finding_item(path.as_path(), f)),
+            );
+        }
+        Ok(ParserRun::pull(head.into_iter().chain(records)))
     }
+}
+
+/// Every record of one `Amcache.hve`, category after category.
+fn hive_records(
+    amcache: AmCacheReader,
+    host: String,
+    source: SourceHandle,
+    acquisition: Acquisition,
+) -> Box<dyn Iterator<Item = ForensicResult<ForensicData>>> {
+    // Each `.xxx()` call below returns an owned iterator (its `OwnedRegKey` holds its own
+    // `Arc::clone` of the registry), so the iterators outlive `amcache`.
+    // A category missing from the hive (older Windows builds lack some) yields nothing; one
+    // that exists but can't be read is one `Err` item, and the other categories go on.
+    let (h, s) = (host.clone(), source.clone());
+    let iter = category(amcache.applications(), move |v| {
+        map_application(&h, &s, acquisition, v)
+    })
+    .chain({
+        let (h, s) = (host.clone(), source.clone());
+        category(amcache.application_files(), move |v| {
+            map_application_file(&h, &s, acquisition, v)
+        })
+    })
+    .chain({
+        let (h, s) = (host.clone(), source.clone());
+        category(amcache.application_shortcuts(), move |v| {
+            map_application_shortcut(&h, &s, acquisition, v)
+        })
+    })
+    .chain({
+        let (h, s) = (host.clone(), source.clone());
+        category(amcache.device_containers(), move |v| {
+            map_device_container(&h, &s, acquisition, v)
+        })
+    })
+    .chain({
+        let (h, s) = (host.clone(), source.clone());
+        category(amcache.driver_binaries(), move |v| {
+            map_driver_binary(&h, &s, acquisition, v)
+        })
+    })
+    .chain({
+        let (h, s) = (host.clone(), source.clone());
+        category(amcache.driver_package(), move |v| {
+            map_driver_package(&h, &s, acquisition, v)
+        })
+    })
+    .chain({
+        let (h, s) = (host.clone(), source.clone());
+        category(amcache.device_pnps(), move |v| {
+            map_device_pnp(&h, &s, acquisition, v)
+        })
+    })
+    .chain({
+        let (h, s) = (host.clone(), source.clone());
+        category(amcache.device_interfaces(), move |v| {
+            map_device_interface(&h, &s, acquisition, v)
+        })
+    })
+    .chain({
+        let (h, s) = (host.clone(), source.clone());
+        category(amcache.device_usb_hub_classes(), move |v| {
+            map_device_usb_hub_class(&h, &s, acquisition, v)
+        })
+    });
+    Box::new(iter)
 }
 
 /// One AmCache category as records: nothing when its subkey is absent (`KeyNotFound`, expected on
@@ -642,7 +704,8 @@ mod tests {
         let result = pipeline.run(&sources).unwrap();
 
         assert!(result.items_processed > 0);
-        assert!(result.errors.is_empty());
+        // The fixture hive is dirty with no logs to replay; that finding is the only error.
+        assert_eq!(result.errors.len(), 1, "{:?}", result.errors);
 
         let records = collector.0.lock().unwrap();
         assert!(!records.is_empty());
@@ -685,5 +748,69 @@ mod tests {
         let items: Vec<_> = super::category(failed, data).collect();
         assert_eq!(items.len(), 1);
         assert!(items[0].is_err());
+    }
+
+    fn collect_records(fs: Arc<dyn FileSystem>) -> Vec<ForensicResult<ForensicData>> {
+        use forensic_rs::utils::testing::collect_run;
+        let sources = TriageSources::builder().vfs(fs).build();
+        let triage = TriageContext::new("TEST-HOST", "default");
+        let cancellation = CancellationToken::new();
+        let ctx = ParseContext::new(&sources, &triage, &cancellation);
+        let parser = AmCacheParserFactory::new();
+        assert!(parser.can_parse(&ctx));
+        collect_run(parser.open(&ctx).unwrap()).unwrap()
+    }
+
+    fn record_types(
+        records: &[ForensicResult<ForensicData>],
+    ) -> std::collections::BTreeSet<String> {
+        records
+            .iter()
+            .filter_map(|r| r.as_ref().ok())
+            .filter_map(|d| d.field_as_str("amcache.record_type").map(str::to_string))
+            .collect()
+    }
+
+    #[test]
+    fn a_triage_collection_s_amcache_is_found_by_name() {
+        let hive = std::fs::read("./artifacts/C/Windows/AppCompat/Programs/Amcache.hve").unwrap();
+        let fs: Arc<dyn FileSystem> = Arc::new(
+            forensic_rs::utils::testing::InMemoryVirtualFileSystem::new()
+                .with_file("host/CopiedFiles/Amcache.hve", hive),
+        );
+        let found = collect_records(fs);
+        let fixed = collect_records(load_vfs());
+        // The fixture hive is dirty with no logs to replay: that finding, and nothing else, comes
+        // before the records.
+        let errors: Vec<String> = found
+            .iter()
+            .filter_map(|r| r.as_ref().err().map(|e| e.to_string()))
+            .collect();
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("Dirty hive"), "{errors:?}");
+        assert!(found[0].is_err());
+        // The same hive gives the same records wherever it is.
+        assert_eq!(found.len(), fixed.len());
+        assert_eq!(record_types(&found), record_types(&fixed));
+    }
+
+    #[test]
+    fn every_category_in_the_fixture_is_read() {
+        let records = collect_records(load_vfs());
+        let types = record_types(&records);
+        for expected in [
+            "InventoryApplication",
+            "InventoryApplicationFile",
+            "InventoryApplicationShortcut",
+            "InventoryDeviceContainer",
+            "InventoryDriverBinary",
+            "InventoryDriverPackage",
+            "InventoryDevicePnp",
+        ] {
+            assert!(
+                types.contains(expected),
+                "{expected} missing from {types:?}"
+            );
+        }
     }
 }
