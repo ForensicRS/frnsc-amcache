@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Three new inventory types, following the same `AmCacheReader` / `AmCacheParserFactory` / `BridgeValue` triple-integration pattern as the original six: `InventoryDevicePnp` (Plug and Play device + driver metadata, 70 entries in the reference fixture), `InventoryDeviceInterface` (per-machine sensor-interface availability flags), and `InventoryDeviceUsbHubClass` (USB hub port counts). `DeviceCensus`, `DriverPackageExtended`, and `InventoryDeviceMediaClass` remain unimplemented — see `ROADMAP.md` for why.
 
 ### Fixed
+- `AmCacheParserFactory` dropped a whole category silently when it failed to open (each was
+  wrapped in `.into_iter().flatten()`). A category absent from the hive (`KeyNotFound`, older
+  Windows builds) still yields nothing; any other failure is now one `Err` item, and the other
+  categories go on.
 - Every `InventoryXIter::next()` now skips a per-entry parse failure and continues, instead of silently stopping the whole iteration on the first bad entry — a single malformed/edge-case subkey no longer truncates every record after it.
 - `InventoryDriverBinary` entries now parse correctly. Root cause (in `forensic-rs`/`frnsc-hive`, not this crate): `OwnedRegKey::open()` splits its argument on `/`/`\` as a multi-segment path, but `InventoryDriverBinary`'s subkeys are named with full lowercase driver file paths (e.g. `c:/windows/system32/drivers/1394ohci.sys`) — a single literal name that happens to contain those characters, not a hierarchy to descend. Every enumerated-child open in `src/common/*.rs` now uses the new `OwnedRegKey::open_child()` (backed by `Registry::open_child_raw`), which opens by exact literal match instead. Previously every `InventoryDriverBinary` entry failed to parse and the category silently returned zero records.
 

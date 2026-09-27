@@ -106,83 +106,80 @@ impl ArtifactParserFactory for AmCacheParserFactory {
         )));
         let acquisition = ctx.acquisition();
 
-        // Each `.xxx()` call below returns an owned iterator (its `OwnedRegKey` holds its
-        // own `Arc::clone` of the registry) — `amcache` itself only needs to stay alive for
-        // this expression, not for the lifetime of the returned `ParserRun::Pull` stream.
-        // `.into_iter().flatten()` (rather than `?`) keeps one category's failure to open
-        // from aborting every other category — e.g. an older Amcache.hve missing one subkey
-        // still yields records for the rest.
+        // Each `.xxx()` call below returns an owned iterator (its `OwnedRegKey` holds its own
+        // `Arc::clone` of the registry), so `amcache` only needs to live for this expression.
+        // A category missing from the hive (older Windows builds lack some) yields nothing; one
+        // that exists but can't be read is one `Err` item, and the other categories go on.
         let (h, s) = (host.clone(), source.clone());
-        let iter = amcache
-            .applications()
-            .into_iter()
-            .flatten()
-            .map(move |v| Ok(map_application(&h, &s, acquisition, v)))
-            .chain({
-                let (h, s) = (host.clone(), source.clone());
-                amcache
-                    .application_files()
-                    .into_iter()
-                    .flatten()
-                    .map(move |v| Ok(map_application_file(&h, &s, acquisition, v)))
+        let iter = category(amcache.applications(), move |v| {
+            map_application(&h, &s, acquisition, v)
+        })
+        .chain({
+            let (h, s) = (host.clone(), source.clone());
+            category(amcache.application_files(), move |v| {
+                map_application_file(&h, &s, acquisition, v)
             })
-            .chain({
-                let (h, s) = (host.clone(), source.clone());
-                amcache
-                    .application_shortcuts()
-                    .into_iter()
-                    .flatten()
-                    .map(move |v| Ok(map_application_shortcut(&h, &s, acquisition, v)))
+        })
+        .chain({
+            let (h, s) = (host.clone(), source.clone());
+            category(amcache.application_shortcuts(), move |v| {
+                map_application_shortcut(&h, &s, acquisition, v)
             })
-            .chain({
-                let (h, s) = (host.clone(), source.clone());
-                amcache
-                    .device_containers()
-                    .into_iter()
-                    .flatten()
-                    .map(move |v| Ok(map_device_container(&h, &s, acquisition, v)))
+        })
+        .chain({
+            let (h, s) = (host.clone(), source.clone());
+            category(amcache.device_containers(), move |v| {
+                map_device_container(&h, &s, acquisition, v)
             })
-            .chain({
-                let (h, s) = (host.clone(), source.clone());
-                amcache
-                    .driver_binaries()
-                    .into_iter()
-                    .flatten()
-                    .map(move |v| Ok(map_driver_binary(&h, &s, acquisition, v)))
+        })
+        .chain({
+            let (h, s) = (host.clone(), source.clone());
+            category(amcache.driver_binaries(), move |v| {
+                map_driver_binary(&h, &s, acquisition, v)
             })
-            .chain({
-                let (h, s) = (host.clone(), source.clone());
-                amcache
-                    .driver_package()
-                    .into_iter()
-                    .flatten()
-                    .map(move |v| Ok(map_driver_package(&h, &s, acquisition, v)))
+        })
+        .chain({
+            let (h, s) = (host.clone(), source.clone());
+            category(amcache.driver_package(), move |v| {
+                map_driver_package(&h, &s, acquisition, v)
             })
-            .chain({
-                let (h, s) = (host.clone(), source.clone());
-                amcache
-                    .device_pnps()
-                    .into_iter()
-                    .flatten()
-                    .map(move |v| Ok(map_device_pnp(&h, &s, acquisition, v)))
+        })
+        .chain({
+            let (h, s) = (host.clone(), source.clone());
+            category(amcache.device_pnps(), move |v| {
+                map_device_pnp(&h, &s, acquisition, v)
             })
-            .chain({
-                let (h, s) = (host.clone(), source.clone());
-                amcache
-                    .device_interfaces()
-                    .into_iter()
-                    .flatten()
-                    .map(move |v| Ok(map_device_interface(&h, &s, acquisition, v)))
+        })
+        .chain({
+            let (h, s) = (host.clone(), source.clone());
+            category(amcache.device_interfaces(), move |v| {
+                map_device_interface(&h, &s, acquisition, v)
             })
-            .chain({
-                let (h, s) = (host.clone(), source.clone());
-                amcache
-                    .device_usb_hub_classes()
-                    .into_iter()
-                    .flatten()
-                    .map(move |v| Ok(map_device_usb_hub_class(&h, &s, acquisition, v)))
-            });
+        })
+        .chain({
+            let (h, s) = (host.clone(), source.clone());
+            category(amcache.device_usb_hub_classes(), move |v| {
+                map_device_usb_hub_class(&h, &s, acquisition, v)
+            })
+        });
         Ok(ParserRun::pull(iter))
+    }
+}
+
+/// One AmCache category as records: nothing when its subkey is absent (`KeyNotFound`, expected on
+/// older hives), one `Err` item when it exists but can't be opened or listed.
+fn category<I, T>(
+    opened: ForensicResult<I>,
+    map: impl FnMut(T) -> ForensicData + 'static,
+) -> Box<dyn Iterator<Item = ForensicResult<ForensicData>>>
+where
+    I: Iterator<Item = T> + 'static,
+{
+    let mut map = map;
+    match opened {
+        Ok(entries) => Box::new(entries.map(move |v| Ok(map(v)))),
+        Err(e) if e.is_registry_not_found() => Box::new(std::iter::empty()),
+        Err(e) => Box::new(std::iter::once(Err(e))),
     }
 }
 
@@ -662,5 +659,31 @@ mod tests {
             record_types.len() > 1,
             "expected multiple AmCache record types, got {record_types:?}"
         );
+    }
+
+    #[test]
+    fn a_missing_category_is_empty_and_a_failing_one_is_an_error_item() {
+        let data = |v: u32| {
+            let mut d = ForensicData::new(
+                "h",
+                Artifact::Unknown,
+                forensic_rs::utils::testing::test_provenance_id(),
+            );
+            d.set("v", v);
+            d
+        };
+        let ok: ForensicResult<std::vec::IntoIter<u32>> = Ok(vec![1, 2].into_iter());
+        assert_eq!(super::category(ok, data).filter(|r| r.is_ok()).count(), 2);
+
+        let missing: ForensicResult<std::vec::IntoIter<u32>> = Err(
+            ForensicError::registry_key_not_found(PredefinedHive::LocalMachine, None),
+        );
+        assert_eq!(super::category(missing, data).count(), 0);
+
+        let failed: ForensicResult<std::vec::IntoIter<u32>> =
+            Err(ForensicError::other("test", "corrupt cell".into()));
+        let items: Vec<_> = super::category(failed, data).collect();
+        assert_eq!(items.len(), 1);
+        assert!(items[0].is_err());
     }
 }
