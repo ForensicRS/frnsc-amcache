@@ -14,9 +14,13 @@ use crate::common::dev_usb_hub::InventoryDeviceUsbHubClass;
 use crate::common::drv_binary::InventoryDriverBinary;
 use crate::common::drv_package::InventoryDriverPackage;
 
+/// The ForensicArtifacts definition of `Amcache.hve`, which this parser reads.
+pub const DEFINITION: &str = "WindowsAMCacheHveFile";
+
 /// Conventional directory an `Amcache.hve` lives under on a live/triage
-/// filesystem — mirrors how `HiveRegistryReader::from_fs` hardcodes
-/// `C:\Windows\System32\Config` for the standard hives.
+/// filesystem, for a run with no artifact catalog — mirrors how
+/// `HiveRegistryReader::from_fs` hardcodes `C:\Windows\System32\Config` for
+/// the standard hives.
 const AMCACHE_HIVE_DIR: &str = r"C:\Windows\AppCompat\Programs";
 const AMCACHE_HIVE_NAME: &str = "Amcache.hve";
 
@@ -33,7 +37,11 @@ const AMCACHE_HIVE_NAME: &str = "Amcache.hve";
 /// Self-sufficient: unlike a caller that already owns an open `Registry`, this parser
 /// discovers and opens `Amcache.hve` itself from the `FileSystem` inside `TriageSources`
 /// (see [`AmCacheReader`] for the lower-level API when a caller already has a resolved
-/// registry + root and wants to read AmCache data directly).
+/// registry + root and wants to read AmCache data directly). With an artifact catalog that has
+/// [`DEFINITION`], the hive is located through [`ParseContext::locate_artifact_files`]: at the
+/// definition's location, or by its file name on a collection with its own layout. Without
+/// one, the conventional path, then a search by name. Every record says which way its hive was
+/// found (`artifact.located_by`), and names the definition when the catalog found it.
 pub struct AmCacheParserFactory {
     descriptor: ParserDescriptor,
 }
@@ -47,7 +55,10 @@ impl Default for AmCacheParserFactory {
                 "Parses Windows Amcache.hve InventoryApplication* registry data",
                 env!("CARGO_PKG_VERSION"),
             )
-            .with_artifacts(vec![RegistryArtifacts::AmCache.into()]),
+            .with_artifacts(vec![RegistryArtifacts::AmCache.into()])
+            .with_requirements(vec![Requirement::Artifact(ArtifactRef::from_static(
+                DEFINITION,
+            ))]),
         }
     }
 }
@@ -57,16 +68,67 @@ impl AmCacheParserFactory {
         Self::default()
     }
 
-    /// Where `Amcache.hve` is on `fs`: the conventional path when it exists, else every file of
-    /// that name found by [frnsc_hive::discovery::find_hives] (a triage collection keeps it in
-    /// its own folder), plus the errors met while searching.
-    fn locate(fs: &Arc<dyn FileSystem>) -> (Vec<FPathBuf>, Vec<ForensicError>) {
+    /// Every `Amcache.hve` of this run, sorted, with how each was found and whether the
+    /// catalog found it, plus the problems met while looking: through the run's catalog when it
+    /// has [`DEFINITION`], else with [`Self::locate`].
+    fn locate_for(ctx: &ParseContext<'_>, fs: &Arc<dyn FileSystem>) -> ForensicResult<Located> {
+        let has_definition = ctx
+            .sources()
+            .catalog()
+            .is_some_and(|catalog| catalog.get(DEFINITION).is_some());
+        if !has_definition {
+            let (paths, errors, found_by) = Self::locate(fs);
+            return Ok(Located {
+                hives: paths.into_iter().map(|p| (p, found_by)).collect(),
+                by_catalog: false,
+                errors,
+            });
+        }
+        let located = ctx.locate_artifact_files(&[DEFINITION])?;
+        let mut errors = located.errors;
+        errors.extend(located.unresolved.into_iter().map(|u| {
+            ForensicError::other(
+                "catalog",
+                format!(
+                    "{DEFINITION}: source {:?} was not searched: {}",
+                    u.source, u.reason
+                ),
+            )
+        }));
+        for note in &located.notes {
+            debug!("windows.amcache: {DEFINITION}: {note}");
+        }
+        // The definition also names the hive's `.LOG1`/`.LOG2`; `open_hive_with_logs` finds those
+        // beside the hive itself, so only the hive is a target.
+        let hives = located
+            .files
+            .into_iter()
+            .filter(|f| {
+                f.path
+                    .as_path()
+                    .file_name()
+                    .is_some_and(|n| n.to_ascii_lowercase().ends_with(".hve"))
+            })
+            .map(|f| (f.path, f.found_by))
+            .collect();
+        Ok(Located {
+            hives,
+            by_catalog: true,
+            errors,
+        })
+    }
+
+    /// Where `Amcache.hve` is on `fs`, for a run with no artifact catalog: the conventional path
+    /// when it exists, else every file of that name found by
+    /// [frnsc_hive::discovery::find_hives] (a triage collection keeps it in its own folder), plus
+    /// the errors met while searching and which of the two it was.
+    fn locate(fs: &Arc<dyn FileSystem>) -> (Vec<FPathBuf>, Vec<ForensicError>, FoundBy) {
         let fixed = FPathBuf::from(format!(r"{AMCACHE_HIVE_DIR}\{AMCACHE_HIVE_NAME}"));
         if fs.exists(fixed.as_path()) {
-            return (vec![fixed], Vec::new());
+            return (vec![fixed], Vec::new(), FoundBy::Location);
         }
         let found = frnsc_hive::discovery::find_hives(fs.as_ref());
-        (found.amcache, found.errors)
+        (found.amcache, found.errors, FoundBy::FileName)
     }
 
     /// Opens the `Amcache.hve` at `path` (with its `.LOG1`/`.LOG2`), mounts it as a named "other"
@@ -113,8 +175,10 @@ impl ArtifactParserFactory for AmCacheParserFactory {
         &self.descriptor
     }
 
+    /// A filesystem to search. Deliberately does not search it here: [`Self::open`] would only
+    /// have to walk it again, and a source with no `Amcache.hve` is an empty run.
     fn can_parse(&self, ctx: &ParseContext<'_>) -> bool {
-        ctx.vfs().is_some_and(|fs| !Self::locate(fs).0.is_empty())
+        ctx.vfs().is_some()
     }
 
     fn open(&self, ctx: &ParseContext<'_>) -> ForensicResult<ParserRun> {
@@ -124,31 +188,31 @@ impl ArtifactParserFactory for AmCacheParserFactory {
                 CompactString::const_new("AmCacheParserFactory"),
             )
         })?;
-        let (paths, search_errors) = Self::locate(fs);
-        if paths.is_empty() {
-            return Err(ForensicError::missing_data(
-                "Amcache.hve not found",
-                CompactString::const_new("AmCacheParserFactory"),
-            ));
-        }
+        let located = Self::locate_for(ctx, fs)?;
+        let definition = located.by_catalog.then_some(DEFINITION);
         let host = ctx.host().to_string();
         let acquisition = ctx.acquisition();
         // Problems first, so they're not buried after thousands of records.
         let mut head: Vec<ForensicResult<ForensicData>> =
-            search_errors.into_iter().map(Err).collect();
+            located.errors.into_iter().map(Err).collect();
         let mut records: Box<dyn Iterator<Item = ForensicResult<ForensicData>>> =
             Box::new(std::iter::empty());
-        for path in paths {
+        for (path, found_by) in located.hives {
             let mut findings = Vec::new();
             match Self::open_hive(fs, path.as_path(), &mut findings) {
                 Ok(amcache) => {
                     let source = ctx.register_source(SourceKey::Path(path.to_string()));
-                    records = Box::new(records.chain(hive_records(
-                        amcache,
-                        host.clone(),
-                        source,
-                        acquisition,
-                    )));
+                    let hive =
+                        hive_records(amcache, host.clone(), source, acquisition).map(move |item| {
+                            item.map(|mut data| {
+                                data.set(ARTIFACT_LOCATED_BY, found_by.as_str());
+                                if let Some(definition) = definition {
+                                    data.set(ARTIFACT_DEFINITION, definition);
+                                }
+                                data
+                            })
+                        });
+                    records = Box::new(records.chain(hive));
                 }
                 Err(e) => head.push(Err(e)),
             }
@@ -160,6 +224,13 @@ impl ArtifactParserFactory for AmCacheParserFactory {
         }
         Ok(ParserRun::pull(head.into_iter().chain(records)))
     }
+}
+
+/// The `Amcache.hve` files of one run.
+struct Located {
+    hives: Vec<(FPathBuf, FoundBy)>,
+    by_catalog: bool,
+    errors: Vec<ForensicError>,
 }
 
 /// Every record of one `Amcache.hve`, category after category.
@@ -657,7 +728,36 @@ mod tests {
 
     use forensic_rs::prelude::*;
 
-    use super::AmCacheParserFactory;
+    use super::{AmCacheParserFactory, DEFINITION};
+
+    /// `WindowsAMCacheHveFile` as ForensicArtifacts defines it, restated here: this crate can't
+    /// depend on `frnsc-artifacts`, and a pinned copy fails loudly if the definition changes.
+    fn catalog() -> Arc<dyn ArtifactCatalog> {
+        use std::borrow::Cow;
+        let def = ArtifactDefinition {
+            name: Cow::Borrowed(DEFINITION),
+            aliases: Cow::Borrowed(&[]),
+            doc: Cow::Borrowed(""),
+            sources: Cow::Owned(vec![SourceEntry {
+                source: ArtifactSource::File {
+                    paths: Cow::Borrowed(&[
+                        Cow::Borrowed(r"%%environ_systemroot%%\AppCompat\Programs\Amcache.hve"),
+                        Cow::Borrowed(
+                            r"%%environ_systemroot%%\AppCompat\Programs\Amcache.hve.LOG1",
+                        ),
+                        Cow::Borrowed(
+                            r"%%environ_systemroot%%\AppCompat\Programs\Amcache.hve.LOG2",
+                        ),
+                    ]),
+                    separator: Separator::Backslash,
+                },
+                supported_os: Cow::Borrowed(&[]),
+            }]),
+            supported_os: Cow::Borrowed(&[Os::Windows]),
+            urls: Cow::Borrowed(&[]),
+        };
+        Arc::new(SliceCatalog::new(vec![def]).unwrap())
+    }
 
     fn load_vfs() -> Arc<dyn FileSystem> {
         Arc::new(ChRootFileSystem::new(
@@ -751,8 +851,15 @@ mod tests {
     }
 
     fn collect_records(fs: Arc<dyn FileSystem>) -> Vec<ForensicResult<ForensicData>> {
+        collect_from(TriageSources::builder().vfs(fs).build())
+    }
+
+    fn collect_with_catalog(fs: Arc<dyn FileSystem>) -> Vec<ForensicResult<ForensicData>> {
+        collect_from(TriageSources::builder().vfs(fs).catalog(catalog()).build())
+    }
+
+    fn collect_from(sources: TriageSources) -> Vec<ForensicResult<ForensicData>> {
         use forensic_rs::utils::testing::collect_run;
-        let sources = TriageSources::builder().vfs(fs).build();
         let triage = TriageContext::new("TEST-HOST", "default");
         let cancellation = CancellationToken::new();
         let ctx = ParseContext::new(&sources, &triage, &cancellation);
@@ -812,5 +919,87 @@ mod tests {
                 "{expected} missing from {types:?}"
             );
         }
+    }
+
+    fn copied_collection() -> Arc<dyn FileSystem> {
+        let hive = std::fs::read("./artifacts/C/Windows/AppCompat/Programs/Amcache.hve").unwrap();
+        Arc::new(
+            forensic_rs::utils::testing::InMemoryVirtualFileSystem::new()
+                .with_file("host/CopiedFiles/Amcache.hve", hive),
+        )
+    }
+
+    /// `(artifact.located_by, artifact.definition)` of every record, deduplicated.
+    fn attribution(records: &[ForensicResult<ForensicData>]) -> Vec<(String, Option<String>)> {
+        let set: std::collections::BTreeSet<(String, Option<String>)> = records
+            .iter()
+            .filter_map(|r| r.as_ref().ok())
+            .map(|d| {
+                (
+                    d.field_as_str(ARTIFACT_LOCATED_BY)
+                        .unwrap_or("")
+                        .to_string(),
+                    d.field_as_str(ARTIFACT_DEFINITION).map(str::to_string),
+                )
+            })
+            .collect();
+        set.into_iter().collect()
+    }
+
+    #[test]
+    fn declares_its_catalog_definition() {
+        let parser = AmCacheParserFactory::new();
+        let declared: Vec<&str> = parser
+            .descriptor()
+            .requirements
+            .iter()
+            .filter_map(|r| match r {
+                Requirement::Artifact(a) => Some(&*a.name),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(declared, vec![DEFINITION]);
+    }
+
+    #[test]
+    fn with_a_catalog_the_hive_is_found_at_the_definitions_location_once() {
+        let records = collect_with_catalog(load_vfs());
+        assert_eq!(
+            attribution(&records),
+            vec![("location".to_string(), Some(DEFINITION.to_string()))]
+        );
+        // The definition names the hive and its logs; only the hive is read.
+        assert_eq!(records.len(), collect_records(load_vfs()).len());
+    }
+
+    #[test]
+    fn with_a_catalog_a_collection_is_searched_by_the_definitions_file_name() {
+        let records = collect_with_catalog(copied_collection());
+        assert_eq!(
+            attribution(&records),
+            vec![("file_name".to_string(), Some(DEFINITION.to_string()))]
+        );
+    }
+
+    #[test]
+    fn without_a_catalog_the_hive_is_still_found_and_no_definition_is_claimed() {
+        assert_eq!(
+            attribution(&collect_records(load_vfs())),
+            vec![("location".to_string(), None)]
+        );
+        assert_eq!(
+            attribution(&collect_records(copied_collection())),
+            vec![("file_name".to_string(), None)]
+        );
+    }
+
+    #[test]
+    fn a_source_without_amcache_is_an_empty_run_not_an_error() {
+        let empty: Arc<dyn FileSystem> = Arc::new(
+            forensic_rs::utils::testing::InMemoryVirtualFileSystem::new()
+                .with_file("Windows/notes.txt", b"x".to_vec()),
+        );
+        assert!(collect_records(Arc::clone(&empty)).is_empty());
+        assert!(collect_with_catalog(empty).is_empty());
     }
 }
