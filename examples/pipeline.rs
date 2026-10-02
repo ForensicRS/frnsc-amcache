@@ -27,7 +27,10 @@ impl TriageSink for ReportSink {
 }
 
 fn main() -> ForensicResult<()> {
-    let fs: Arc<dyn FileSystem> = Arc::new(ChRootFileSystem::new("./artifacts/C", Arc::new(StdVirtualFS::new())));
+    let fs: Arc<dyn FileSystem> = Arc::new(ChRootFileSystem::new(
+        "./artifacts/C",
+        Arc::new(StdVirtualFS::new()),
+    ));
 
     let context = TriageContext::new("TEST-HOST", "default");
     let store = context.provenance_store();
@@ -39,10 +42,15 @@ fn main() -> ForensicResult<()> {
     let mut pipeline = TriagePipeline::builder()
         .context(context)
         .parser(Arc::new(AmCacheParserFactory::new()))
-        .sink(Box::new(ReportSink { store: store.clone() }))
+        .sink(Box::new(ReportSink {
+            store: store.clone(),
+        }))
         .build()?;
 
-    let sources = TriageSources::builder().vfs(fs).acquisition(Acquisition::ImageRead).build();
+    let sources = TriageSources::builder()
+        .vfs(fs)
+        .acquisition(Acquisition::ImageRead)
+        .build();
     let result = pipeline.run(&sources)?;
 
     println!(

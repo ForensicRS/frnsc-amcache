@@ -52,7 +52,12 @@ impl AmcacheHook {
     /// parse (and discard) each skipped record, since these iterators have
     /// no way to jump straight to an offset — this fixes unbounded memory
     /// growth, not repeated-parse cost on very deep pagination.
-    fn category_entries(&self, category: &str, offset: u64, limit: u64) -> ForensicResult<Option<(Vec<NodeEntry>, u64)>> {
+    fn category_entries(
+        &self,
+        category: &str,
+        offset: u64,
+        limit: u64,
+    ) -> ForensicResult<Option<(Vec<NodeEntry>, u64)>> {
         fn page<T>(
             items: impl Iterator<Item = T>,
             offset: u64,
@@ -77,25 +82,54 @@ impl AmcacheHook {
         let amcache = &self.amcache;
         let entries = match category {
             "Applications" => page(amcache.applications()?, offset, limit, |a| a.name.clone()),
-            "ApplicationFiles" => page(amcache.application_files()?, offset, limit, |f| f.path.clone()),
-            "ApplicationShortcuts" => page(amcache.application_shortcuts()?, offset, limit, |s| s.path.clone()),
-            "DeviceContainers" => page(amcache.device_containers()?, offset, limit, |d| d.friendly_name.clone()),
-            "DriverBinaries" => page(amcache.driver_binaries()?, offset, limit, |d| d.driver_name.clone()),
-            "DriverPackages" => page(amcache.driver_package()?, offset, limit, |d| d.directory.clone()),
-            "DevicePnps" => page(amcache.device_pnps()?, offset, limit, |d| d.description.clone()),
+            "ApplicationFiles" => page(amcache.application_files()?, offset, limit, |f| {
+                f.path.clone()
+            }),
+            "ApplicationShortcuts" => page(amcache.application_shortcuts()?, offset, limit, |s| {
+                s.path.clone()
+            }),
+            "DeviceContainers" => page(amcache.device_containers()?, offset, limit, |d| {
+                d.friendly_name.clone()
+            }),
+            "DriverBinaries" => page(amcache.driver_binaries()?, offset, limit, |d| {
+                d.driver_name.clone()
+            }),
+            "DriverPackages" => page(amcache.driver_package()?, offset, limit, |d| {
+                d.directory.clone()
+            }),
+            "DevicePnps" => page(amcache.device_pnps()?, offset, limit, |d| {
+                d.description.clone()
+            }),
             "DeviceInterfaces" => page(amcache.device_interfaces()?, offset, limit, |d| {
                 let enabled = [
-                    &d.accelerometer_3d, &d.activity_detection, &d.ambient_light, &d.barometer, &d.custom,
-                    &d.floor_elevation, &d.geomagnetic_orientation, &d.gravity_vector, &d.gyrometer_3d, &d.humidity,
-                    &d.linear_accelerometer, &d.magnetometer_3d, &d.orientation, &d.pedometer, &d.proximity,
-                    &d.relative_orientation, &d.simple_device_orientation, &d.temperature, &d.energy_meter,
+                    &d.accelerometer_3d,
+                    &d.activity_detection,
+                    &d.ambient_light,
+                    &d.barometer,
+                    &d.custom,
+                    &d.floor_elevation,
+                    &d.geomagnetic_orientation,
+                    &d.gravity_vector,
+                    &d.gyrometer_3d,
+                    &d.humidity,
+                    &d.linear_accelerometer,
+                    &d.magnetometer_3d,
+                    &d.orientation,
+                    &d.pedometer,
+                    &d.proximity,
+                    &d.relative_orientation,
+                    &d.simple_device_orientation,
+                    &d.temperature,
+                    &d.energy_meter,
                 ]
                 .into_iter()
                 .filter(|flag| flag.as_str() == "1")
                 .count();
                 format!("{enabled} sensor interface(s) enabled")
             }),
-            "DeviceUsbHubClasses" => page(amcache.device_usb_hub_classes()?, offset, limit, |d| d.inf.clone()),
+            "DeviceUsbHubClasses" => page(amcache.device_usb_hub_classes()?, offset, limit, |d| {
+                d.inf.clone()
+            }),
             _ => return Ok(None),
         };
         Ok(Some((entries, total)))
@@ -106,15 +140,42 @@ impl AmcacheHook {
     fn record_value(&self, category: &str, idx: usize) -> ForensicResult<Option<BridgeValue>> {
         let amcache = &self.amcache;
         Ok(match category {
-            "Applications" => amcache.applications()?.nth(idx).map(|v| BridgeValue::from(&v)),
-            "ApplicationFiles" => amcache.application_files()?.nth(idx).map(|v| BridgeValue::from(&v)),
-            "ApplicationShortcuts" => amcache.application_shortcuts()?.nth(idx).map(|v| BridgeValue::from(&v)),
-            "DeviceContainers" => amcache.device_containers()?.nth(idx).map(|v| BridgeValue::from(&v)),
-            "DriverBinaries" => amcache.driver_binaries()?.nth(idx).map(|v| BridgeValue::from(&v)),
-            "DriverPackages" => amcache.driver_package()?.nth(idx).map(|v| BridgeValue::from(&v)),
-            "DevicePnps" => amcache.device_pnps()?.nth(idx).map(|v| BridgeValue::from(&v)),
-            "DeviceInterfaces" => amcache.device_interfaces()?.nth(idx).map(|v| BridgeValue::from(&v)),
-            "DeviceUsbHubClasses" => amcache.device_usb_hub_classes()?.nth(idx).map(|v| BridgeValue::from(&v)),
+            "Applications" => amcache
+                .applications()?
+                .nth(idx)
+                .map(|v| BridgeValue::from(&v)),
+            "ApplicationFiles" => amcache
+                .application_files()?
+                .nth(idx)
+                .map(|v| BridgeValue::from(&v)),
+            "ApplicationShortcuts" => amcache
+                .application_shortcuts()?
+                .nth(idx)
+                .map(|v| BridgeValue::from(&v)),
+            "DeviceContainers" => amcache
+                .device_containers()?
+                .nth(idx)
+                .map(|v| BridgeValue::from(&v)),
+            "DriverBinaries" => amcache
+                .driver_binaries()?
+                .nth(idx)
+                .map(|v| BridgeValue::from(&v)),
+            "DriverPackages" => amcache
+                .driver_package()?
+                .nth(idx)
+                .map(|v| BridgeValue::from(&v)),
+            "DevicePnps" => amcache
+                .device_pnps()?
+                .nth(idx)
+                .map(|v| BridgeValue::from(&v)),
+            "DeviceInterfaces" => amcache
+                .device_interfaces()?
+                .nth(idx)
+                .map(|v| BridgeValue::from(&v)),
+            "DeviceUsbHubClasses" => amcache
+                .device_usb_hub_classes()?
+                .nth(idx)
+                .map(|v| BridgeValue::from(&v)),
             _ => None,
         })
     }
@@ -171,24 +232,35 @@ impl ProviderHook for AmcacheHook {
             return Ok((entries, total));
         }
 
-        self.category_entries(virtual_path, offset, limit)?.ok_or_else(|| {
-            ForensicError::other("AmcacheHook", format!("unknown AmCache category: {virtual_path}"))
-        })
+        self.category_entries(virtual_path, offset, limit)?
+            .ok_or_else(|| {
+                ForensicError::other(
+                    "AmcacheHook",
+                    format!("unknown AmCache category: {virtual_path}"),
+                )
+            })
     }
 
     fn read_virtual(&self, _parent_path: &str, virtual_child: &str) -> ForensicResult<BridgeValue> {
         let (category, idx) = virtual_child.split_once('/').ok_or_else(|| {
-            ForensicError::other("AmcacheHook", format!("cannot read AmCache category: {virtual_child}"))
+            ForensicError::other(
+                "AmcacheHook",
+                format!("cannot read AmCache category: {virtual_child}"),
+            )
         })?;
-        let idx: usize = idx
-            .parse()
-            .map_err(|_| ForensicError::other("AmcacheHook", format!("invalid record index: {idx}")))?;
+        let idx: usize = idx.parse().map_err(|_| {
+            ForensicError::other("AmcacheHook", format!("invalid record index: {idx}"))
+        })?;
         self.record_value(category, idx)?.ok_or_else(|| {
             ForensicError::other("AmcacheHook", format!("record not found: {virtual_child}"))
         })
     }
 
-    fn metadata_virtual(&self, _parent_path: &str, virtual_path: &str) -> ForensicResult<BTreeMap<Text, BridgeValue>> {
+    fn metadata_virtual(
+        &self,
+        _parent_path: &str,
+        virtual_path: &str,
+    ) -> ForensicResult<BTreeMap<Text, BridgeValue>> {
         let mut map = BTreeMap::new();
         if let Some(count) = self.category_count(virtual_path)? {
             map.insert(Text::Borrowed("count"), BridgeValue::U64(count));
@@ -203,7 +275,12 @@ impl ProviderHook for AmcacheHook {
 fn simulate_ui(client: BridgeClient) -> ForensicResult<()> {
     println!("providers: {:?}", client.list_providers()?);
 
-    for dir in ["", "Windows", "Windows/AppCompat", "Windows/AppCompat/Programs"] {
+    for dir in [
+        "",
+        "Windows",
+        "Windows/AppCompat",
+        "Windows/AppCompat/Programs",
+    ] {
         match client.children("Filesystem", dir)? {
             BridgeResponse::Children { entries, total, .. } => {
                 let names: Vec<&str> = entries.iter().map(|e| e.name.as_ref()).collect();
@@ -215,7 +292,10 @@ fn simulate_ui(client: BridgeClient) -> ForensicResult<()> {
 
     // Leaf side: read the hive like any other file.
     match client.read("Filesystem", AMCACHE_PATH)? {
-        BridgeResponse::Value { value: BridgeValue::Binary(bytes), .. } => {
+        BridgeResponse::Value {
+            value: BridgeValue::Binary(bytes),
+            ..
+        } => {
             println!(
                 "read(\"{AMCACHE_PATH}\") -> {} bytes, magic={:?}",
                 bytes.len(),
@@ -237,7 +317,10 @@ fn simulate_ui(client: BridgeClient) -> ForensicResult<()> {
     let applications_path = format!("{AMCACHE_PATH}/Applications");
     match client.children("Filesystem", &applications_path)? {
         BridgeResponse::Children { entries, total, .. } => {
-            println!("children(\"{applications_path}\") -> total={total} first={:?}", entries.first().map(|e| e.name.as_ref()));
+            println!(
+                "children(\"{applications_path}\") -> total={total} first={:?}",
+                entries.first().map(|e| e.name.as_ref())
+            );
         }
         other => println!("children(\"{applications_path}\") -> unexpected response: {other:?}"),
     }
@@ -253,9 +336,18 @@ fn simulate_ui(client: BridgeClient) -> ForensicResult<()> {
 
 fn main() -> ForensicResult<()> {
     let mut in_memory_fs = InMemoryVirtualFileSystem::new();
-    in_memory_fs.add_file("Users/alice/Desktop/notes.txt", b"todo: review amcache findings".to_vec());
-    in_memory_fs.add_file("Users/alice/Downloads/setup.exe", b"MZ\x90\x00fake-installer".to_vec());
-    in_memory_fs.add_file("Windows/System32/drivers/etc/hosts", b"127.0.0.1 localhost".to_vec());
+    in_memory_fs.add_file(
+        "Users/alice/Desktop/notes.txt",
+        b"todo: review amcache findings".to_vec(),
+    );
+    in_memory_fs.add_file(
+        "Users/alice/Downloads/setup.exe",
+        b"MZ\x90\x00fake-installer".to_vec(),
+    );
+    in_memory_fs.add_file(
+        "Windows/System32/drivers/etc/hosts",
+        b"127.0.0.1 localhost".to_vec(),
+    );
     let hive_bytes = std::fs::read("./artifacts/C/Windows/AppCompat/Programs/Amcache.hve")
         .expect("Amcache.hve fixture not found under ./artifacts/C/Windows/AppCompat/Programs");
     in_memory_fs.add_file(AMCACHE_PATH, hive_bytes);
@@ -264,10 +356,17 @@ fn main() -> ForensicResult<()> {
 
     let mut reader = HiveRegistryReader::new();
     let mut findings = Vec::new();
-    let hive_file = open_hive_with_logs(&fs, FPath::new(r"Windows\AppCompat\Programs"), "Amcache.hve", &mut findings)
-        .expect("failed to open Amcache.hve from the in-memory filesystem");
+    let hive_file = open_hive_with_logs(
+        &fs,
+        FPath::new(r"Windows\AppCompat\Programs"),
+        "Amcache.hve",
+        &mut findings,
+    )
+    .expect("failed to open Amcache.hve from the in-memory filesystem");
     reader.add_other("Amcache", hive_file);
-    let root = reader.other_hive_root("Amcache").expect("Amcache hive was just mounted above");
+    let root = reader
+        .other_hive_root("Amcache")
+        .expect("Amcache hive was just mounted above");
     let registry: Arc<dyn Registry> = Arc::new(reader);
     let amcache = AmCacheReader::new(registry, root);
 
@@ -277,7 +376,9 @@ fn main() -> ForensicResult<()> {
     let mut vfs_provider = VfsProvider::new(fs); // defaults to name "Filesystem"
     vfs_provider.add_hook(Box::new(AmcacheHook { amcache }));
 
-    let client = ForensicBridgeBuilder::new().add_provider(vfs_provider).spawn();
+    let client = ForensicBridgeBuilder::new()
+        .add_provider(vfs_provider)
+        .spawn();
 
     // A dedicated thread stands in for a UI: it only ever talks to the
     // bridge through the cloneable `BridgeClient` handle, same as a real

@@ -59,26 +59,86 @@ pub struct InventoryDeviceInterface {
 impl From<&InventoryDeviceInterface> for BridgeValue {
     fn from(dev: &InventoryDeviceInterface) -> Self {
         let mut map = BTreeMap::new();
-        map.insert(Text::Borrowed("accelerometer_3d"), BridgeValue::Text(Text::Owned(dev.accelerometer_3d.clone())));
-        map.insert(Text::Borrowed("activity_detection"), BridgeValue::Text(Text::Owned(dev.activity_detection.clone())));
-        map.insert(Text::Borrowed("ambient_light"), BridgeValue::Text(Text::Owned(dev.ambient_light.clone())));
-        map.insert(Text::Borrowed("barometer"), BridgeValue::Text(Text::Owned(dev.barometer.clone())));
-        map.insert(Text::Borrowed("custom"), BridgeValue::Text(Text::Owned(dev.custom.clone())));
-        map.insert(Text::Borrowed("floor_elevation"), BridgeValue::Text(Text::Owned(dev.floor_elevation.clone())));
-        map.insert(Text::Borrowed("geomagnetic_orientation"), BridgeValue::Text(Text::Owned(dev.geomagnetic_orientation.clone())));
-        map.insert(Text::Borrowed("gravity_vector"), BridgeValue::Text(Text::Owned(dev.gravity_vector.clone())));
-        map.insert(Text::Borrowed("gyrometer_3d"), BridgeValue::Text(Text::Owned(dev.gyrometer_3d.clone())));
-        map.insert(Text::Borrowed("humidity"), BridgeValue::Text(Text::Owned(dev.humidity.clone())));
-        map.insert(Text::Borrowed("linear_accelerometer"), BridgeValue::Text(Text::Owned(dev.linear_accelerometer.clone())));
-        map.insert(Text::Borrowed("magnetometer_3d"), BridgeValue::Text(Text::Owned(dev.magnetometer_3d.clone())));
-        map.insert(Text::Borrowed("orientation"), BridgeValue::Text(Text::Owned(dev.orientation.clone())));
-        map.insert(Text::Borrowed("pedometer"), BridgeValue::Text(Text::Owned(dev.pedometer.clone())));
-        map.insert(Text::Borrowed("proximity"), BridgeValue::Text(Text::Owned(dev.proximity.clone())));
-        map.insert(Text::Borrowed("relative_orientation"), BridgeValue::Text(Text::Owned(dev.relative_orientation.clone())));
-        map.insert(Text::Borrowed("simple_device_orientation"), BridgeValue::Text(Text::Owned(dev.simple_device_orientation.clone())));
-        map.insert(Text::Borrowed("temperature"), BridgeValue::Text(Text::Owned(dev.temperature.clone())));
-        map.insert(Text::Borrowed("energy_meter"), BridgeValue::Text(Text::Owned(dev.energy_meter.clone())));
-        map.insert(Text::Borrowed("timestamp"), timestamp_to_bridge_value(dev.timestamp));
+        map.insert(
+            Text::Borrowed("accelerometer_3d"),
+            BridgeValue::Text(Text::Owned(dev.accelerometer_3d.clone())),
+        );
+        map.insert(
+            Text::Borrowed("activity_detection"),
+            BridgeValue::Text(Text::Owned(dev.activity_detection.clone())),
+        );
+        map.insert(
+            Text::Borrowed("ambient_light"),
+            BridgeValue::Text(Text::Owned(dev.ambient_light.clone())),
+        );
+        map.insert(
+            Text::Borrowed("barometer"),
+            BridgeValue::Text(Text::Owned(dev.barometer.clone())),
+        );
+        map.insert(
+            Text::Borrowed("custom"),
+            BridgeValue::Text(Text::Owned(dev.custom.clone())),
+        );
+        map.insert(
+            Text::Borrowed("floor_elevation"),
+            BridgeValue::Text(Text::Owned(dev.floor_elevation.clone())),
+        );
+        map.insert(
+            Text::Borrowed("geomagnetic_orientation"),
+            BridgeValue::Text(Text::Owned(dev.geomagnetic_orientation.clone())),
+        );
+        map.insert(
+            Text::Borrowed("gravity_vector"),
+            BridgeValue::Text(Text::Owned(dev.gravity_vector.clone())),
+        );
+        map.insert(
+            Text::Borrowed("gyrometer_3d"),
+            BridgeValue::Text(Text::Owned(dev.gyrometer_3d.clone())),
+        );
+        map.insert(
+            Text::Borrowed("humidity"),
+            BridgeValue::Text(Text::Owned(dev.humidity.clone())),
+        );
+        map.insert(
+            Text::Borrowed("linear_accelerometer"),
+            BridgeValue::Text(Text::Owned(dev.linear_accelerometer.clone())),
+        );
+        map.insert(
+            Text::Borrowed("magnetometer_3d"),
+            BridgeValue::Text(Text::Owned(dev.magnetometer_3d.clone())),
+        );
+        map.insert(
+            Text::Borrowed("orientation"),
+            BridgeValue::Text(Text::Owned(dev.orientation.clone())),
+        );
+        map.insert(
+            Text::Borrowed("pedometer"),
+            BridgeValue::Text(Text::Owned(dev.pedometer.clone())),
+        );
+        map.insert(
+            Text::Borrowed("proximity"),
+            BridgeValue::Text(Text::Owned(dev.proximity.clone())),
+        );
+        map.insert(
+            Text::Borrowed("relative_orientation"),
+            BridgeValue::Text(Text::Owned(dev.relative_orientation.clone())),
+        );
+        map.insert(
+            Text::Borrowed("simple_device_orientation"),
+            BridgeValue::Text(Text::Owned(dev.simple_device_orientation.clone())),
+        );
+        map.insert(
+            Text::Borrowed("temperature"),
+            BridgeValue::Text(Text::Owned(dev.temperature.clone())),
+        );
+        map.insert(
+            Text::Borrowed("energy_meter"),
+            BridgeValue::Text(Text::Owned(dev.energy_meter.clone())),
+        );
+        map.insert(
+            Text::Borrowed("timestamp"),
+            timestamp_to_bridge_value(dev.timestamp),
+        );
         BridgeValue::Map(map)
     }
 }
@@ -146,7 +206,10 @@ impl Iterator for InventoryDeviceInterfaceIter {
             match self.build(&entry.name) {
                 Ok(v) => return Some(v),
                 Err(e) => {
-                    info!("Error parsing AmCache InventoryDeviceInterface entry {}: {}", entry.name, e);
+                    info!(
+                        "Error parsing AmCache InventoryDeviceInterface entry {}: {}",
+                        entry.name, e
+                    );
                     continue;
                 }
             }

@@ -58,28 +58,94 @@ pub struct InventoryApplication {
 impl From<&InventoryApplication> for BridgeValue {
     fn from(app: &InventoryApplication) -> Self {
         let mut map = BTreeMap::new();
-        map.insert(Text::Borrowed("program_id"), BridgeValue::Text(Text::Owned(app.program_id.clone())));
-        map.insert(Text::Borrowed("program_instance_id"), BridgeValue::Text(Text::Owned(app.program_instance_id.clone())));
-        map.insert(Text::Borrowed("name"), BridgeValue::Text(Text::Owned(app.name.clone())));
-        map.insert(Text::Borrowed("version"), BridgeValue::Text(Text::Owned(app.version.clone())));
-        map.insert(Text::Borrowed("publisher"), BridgeValue::Text(Text::Owned(app.publisher.clone())));
-        map.insert(Text::Borrowed("language"), BridgeValue::U64(app.language as u64));
-        map.insert(Text::Borrowed("source"), BridgeValue::Text(Text::Owned(app.source.clone())));
-        map.insert(Text::Borrowed("type"), BridgeValue::Text(Text::Owned(app.r#type.clone())));
-        map.insert(Text::Borrowed("store_app_type"), BridgeValue::Text(Text::Owned(app.store_app_type.clone())));
-        map.insert(Text::Borrowed("msi_package_code"), BridgeValue::Text(Text::Owned(app.msi_package_code.clone())));
-        map.insert(Text::Borrowed("msi_product_code"), BridgeValue::Text(Text::Owned(app.msi_product_code.clone())));
-        map.insert(Text::Borrowed("hidden_arp"), BridgeValue::U64(app.hidden_arp as u64));
-        map.insert(Text::Borrowed("inbox_modern_app"), BridgeValue::U64(app.inbox_modern_app as u64));
-        map.insert(Text::Borrowed("os_version_at_install_time"), BridgeValue::Text(Text::Owned(app.os_version_at_install_time.clone())));
-        map.insert(Text::Borrowed("install_date"), BridgeValue::Text(Text::Owned(app.install_date.clone())));
-        map.insert(Text::Borrowed("package_full_name"), BridgeValue::Text(Text::Owned(app.package_full_name.clone())));
-        map.insert(Text::Borrowed("manifest_path"), BridgeValue::Text(Text::Owned(app.manifest_path.clone())));
-        map.insert(Text::Borrowed("bundle_manifest_path"), BridgeValue::Text(Text::Owned(app.bundle_manifest_path.clone())));
-        map.insert(Text::Borrowed("root_dir_path"), BridgeValue::Text(Text::Owned(app.root_dir_path.clone())));
-        map.insert(Text::Borrowed("uninstall_string"), BridgeValue::Text(Text::Owned(app.uninstall_string.clone())));
-        map.insert(Text::Borrowed("registry_key_path"), BridgeValue::Text(Text::Owned(app.registry_key_path.clone())));
-        map.insert(Text::Borrowed("timestamp"), timestamp_to_bridge_value(app.timestamp));
+        map.insert(
+            Text::Borrowed("program_id"),
+            BridgeValue::Text(Text::Owned(app.program_id.clone())),
+        );
+        map.insert(
+            Text::Borrowed("program_instance_id"),
+            BridgeValue::Text(Text::Owned(app.program_instance_id.clone())),
+        );
+        map.insert(
+            Text::Borrowed("name"),
+            BridgeValue::Text(Text::Owned(app.name.clone())),
+        );
+        map.insert(
+            Text::Borrowed("version"),
+            BridgeValue::Text(Text::Owned(app.version.clone())),
+        );
+        map.insert(
+            Text::Borrowed("publisher"),
+            BridgeValue::Text(Text::Owned(app.publisher.clone())),
+        );
+        map.insert(
+            Text::Borrowed("language"),
+            BridgeValue::U64(app.language as u64),
+        );
+        map.insert(
+            Text::Borrowed("source"),
+            BridgeValue::Text(Text::Owned(app.source.clone())),
+        );
+        map.insert(
+            Text::Borrowed("type"),
+            BridgeValue::Text(Text::Owned(app.r#type.clone())),
+        );
+        map.insert(
+            Text::Borrowed("store_app_type"),
+            BridgeValue::Text(Text::Owned(app.store_app_type.clone())),
+        );
+        map.insert(
+            Text::Borrowed("msi_package_code"),
+            BridgeValue::Text(Text::Owned(app.msi_package_code.clone())),
+        );
+        map.insert(
+            Text::Borrowed("msi_product_code"),
+            BridgeValue::Text(Text::Owned(app.msi_product_code.clone())),
+        );
+        map.insert(
+            Text::Borrowed("hidden_arp"),
+            BridgeValue::U64(app.hidden_arp as u64),
+        );
+        map.insert(
+            Text::Borrowed("inbox_modern_app"),
+            BridgeValue::U64(app.inbox_modern_app as u64),
+        );
+        map.insert(
+            Text::Borrowed("os_version_at_install_time"),
+            BridgeValue::Text(Text::Owned(app.os_version_at_install_time.clone())),
+        );
+        map.insert(
+            Text::Borrowed("install_date"),
+            BridgeValue::Text(Text::Owned(app.install_date.clone())),
+        );
+        map.insert(
+            Text::Borrowed("package_full_name"),
+            BridgeValue::Text(Text::Owned(app.package_full_name.clone())),
+        );
+        map.insert(
+            Text::Borrowed("manifest_path"),
+            BridgeValue::Text(Text::Owned(app.manifest_path.clone())),
+        );
+        map.insert(
+            Text::Borrowed("bundle_manifest_path"),
+            BridgeValue::Text(Text::Owned(app.bundle_manifest_path.clone())),
+        );
+        map.insert(
+            Text::Borrowed("root_dir_path"),
+            BridgeValue::Text(Text::Owned(app.root_dir_path.clone())),
+        );
+        map.insert(
+            Text::Borrowed("uninstall_string"),
+            BridgeValue::Text(Text::Owned(app.uninstall_string.clone())),
+        );
+        map.insert(
+            Text::Borrowed("registry_key_path"),
+            BridgeValue::Text(Text::Owned(app.registry_key_path.clone())),
+        );
+        map.insert(
+            Text::Borrowed("timestamp"),
+            timestamp_to_bridge_value(app.timestamp),
+        );
         BridgeValue::Map(map)
     }
 }
@@ -93,8 +159,7 @@ impl InventoryApplicationIter {
     fn build(&self, name: &str) -> ForensicResult<InventoryApplication> {
         let key = self.key.open_child(name)?;
         let program_id: String = read_value_string_or_empty(&key, "ProgramId");
-        let program_instance_id: String =
-            read_value_string_or_empty(&key, "ProgramInstanceId");
+        let program_instance_id: String = read_value_string_or_empty(&key, "ProgramInstanceId");
 
         let name: String = read_value_string_or_empty(&key, "Name");
         let version: String = read_value_string_or_empty(&key, "Version");
@@ -102,24 +167,18 @@ impl InventoryApplicationIter {
         let language: u32 = read_value_u32_or_empty(&key, "Language");
         let source: String = read_value_string_or_empty(&key, "Source");
         let r#type: String = read_value_string_or_empty(&key, "Type");
-        let store_app_type: String =
-            read_value_string_or_empty(&key, "StoreAppType");
+        let store_app_type: String = read_value_string_or_empty(&key, "StoreAppType");
 
-        let msi_package_code: String =
-            read_value_string_or_empty(&key, "MsiPackageCode");
-        let msi_product_code: String =
-            read_value_string_or_empty(&key, "MsiProductCode");
+        let msi_package_code: String = read_value_string_or_empty(&key, "MsiPackageCode");
+        let msi_product_code: String = read_value_string_or_empty(&key, "MsiProductCode");
         let hidden_arp = read_value_u32_or_empty(&key, "HiddenArp");
         let inbox_modern_app = read_value_u32_or_empty(&key, "InboxModernApp");
         let os_version_at_install_time: String =
             read_value_string_or_empty(&key, "OSVersionAtInstallTime");
         let install_date: String = read_value_string_or_empty(&key, "InstallDate");
-        let package_full_name: String =
-            read_value_string_or_empty(&key, "PackageFullName");
-        let manifest_path: String =
-            read_value_string_or_empty(&key, "ManifestPath");
-        let bundle_manifest_path =
-            read_value_string_or_empty(&key, "BundleManifestPath");
+        let package_full_name: String = read_value_string_or_empty(&key, "PackageFullName");
+        let manifest_path: String = read_value_string_or_empty(&key, "ManifestPath");
+        let bundle_manifest_path = read_value_string_or_empty(&key, "BundleManifestPath");
         let root_dir_path = read_value_string_or_empty(&key, "RootDirPath");
         let uninstall_string = read_value_string_or_empty(&key, "UninstallString");
         let registry_key_path = read_value_string_or_empty(&key, "RegistryKeyPath");
@@ -162,7 +221,10 @@ impl Iterator for InventoryApplicationIter {
             match self.build(&entry.name) {
                 Ok(v) => return Some(v),
                 Err(e) => {
-                    info!("Error parsing AmCache InventoryApplication entry {}: {}", entry.name, e);
+                    info!(
+                        "Error parsing AmCache InventoryApplication entry {}: {}",
+                        entry.name, e
+                    );
                     continue;
                 }
             }
@@ -179,14 +241,25 @@ mod tests {
     use super::*;
 
     fn open_application_key() -> OwnedRegKey {
-        let fs: Arc<dyn FileSystem> = Arc::new(ChRootFileSystem::new("./artifacts/C", Arc::new(StdVirtualFS::new())));
+        let fs: Arc<dyn FileSystem> = Arc::new(ChRootFileSystem::new(
+            "./artifacts/C",
+            Arc::new(StdVirtualFS::new()),
+        ));
         let mut reader = HiveRegistryReader::new();
         let mut findings = Vec::new();
-        let hive_file = open_hive_with_logs(&fs, FPath::new(r"C:\Windows\AppCompat\Programs"), "Amcache.hve", &mut findings).unwrap();
+        let hive_file = open_hive_with_logs(
+            &fs,
+            FPath::new(r"C:\Windows\AppCompat\Programs"),
+            "Amcache.hve",
+            &mut findings,
+        )
+        .unwrap();
         reader.add_other("Amcache", hive_file);
         let root = reader.other_hive_root("Amcache").unwrap();
         let registry: Arc<dyn Registry> = Arc::new(reader);
-        let raw = registry.open_raw(&root, r"Root\InventoryApplication").unwrap();
+        let raw = registry
+            .open_raw(&root, r"Root\InventoryApplication")
+            .unwrap();
         OwnedRegKey::new(registry, raw)
     }
 
@@ -198,16 +271,30 @@ mod tests {
         let key = open_application_key();
         let good_entries = key.keys().unwrap();
         let good_count = good_entries.len();
-        assert!(good_count > 0, "fixture hive should have application entries");
+        assert!(
+            good_count > 0,
+            "fixture hive should have application entries"
+        );
 
         let mut entries_with_bad = good_entries.clone();
         entries_with_bad.insert(
             good_count / 2,
-            KeyEntry { name: "definitely-not-a-real-subkey".into(), last_write: None, allocated: true },
+            KeyEntry {
+                name: "definitely-not-a-real-subkey".into(),
+                last_write: None,
+                allocated: true,
+            },
         );
 
-        let iter = InventoryApplicationIter { key, entries: entries_with_bad.into_iter() };
+        let iter = InventoryApplicationIter {
+            key,
+            entries: entries_with_bad.into_iter(),
+        };
         let results: Vec<_> = iter.collect();
-        assert_eq!(results.len(), good_count, "iterator should skip the bad entry rather than stopping early");
+        assert_eq!(
+            results.len(),
+            good_count,
+            "iterator should skip the bad entry rather than stopping early"
+        );
     }
 }

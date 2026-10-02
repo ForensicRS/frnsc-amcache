@@ -91,42 +91,150 @@ pub struct InventoryDevicePnp {
 impl From<&InventoryDevicePnp> for BridgeValue {
     fn from(dev: &InventoryDevicePnp) -> Self {
         let mut map = BTreeMap::new();
-        map.insert(Text::Borrowed("model"), BridgeValue::Text(Text::Owned(dev.model.clone())));
-        map.insert(Text::Borrowed("manufacturer"), BridgeValue::Text(Text::Owned(dev.manufacturer.clone())));
-        map.insert(Text::Borrowed("driver_name"), BridgeValue::Text(Text::Owned(dev.driver_name.clone())));
-        map.insert(Text::Borrowed("parent_id"), BridgeValue::Text(Text::Owned(dev.parent_id.clone())));
-        map.insert(Text::Borrowed("matching_id"), BridgeValue::Text(Text::Owned(dev.matching_id.clone())));
-        map.insert(Text::Borrowed("class"), BridgeValue::Text(Text::Owned(dev.class.clone())));
-        map.insert(Text::Borrowed("class_guid"), BridgeValue::Text(Text::Owned(dev.class_guid.clone())));
-        map.insert(Text::Borrowed("description"), BridgeValue::Text(Text::Owned(dev.description.clone())));
-        map.insert(Text::Borrowed("enumerator"), BridgeValue::Text(Text::Owned(dev.enumerator.clone())));
-        map.insert(Text::Borrowed("service"), BridgeValue::Text(Text::Owned(dev.service.clone())));
-        map.insert(Text::Borrowed("install_state"), BridgeValue::Text(Text::Owned(dev.install_state.clone())));
-        map.insert(Text::Borrowed("device_state"), BridgeValue::Text(Text::Owned(dev.device_state.clone())));
-        map.insert(Text::Borrowed("inf"), BridgeValue::Text(Text::Owned(dev.inf.clone())));
-        map.insert(Text::Borrowed("driver_ver_date"), BridgeValue::Text(Text::Owned(dev.driver_ver_date.clone())));
-        map.insert(Text::Borrowed("driver_ver_version"), BridgeValue::Text(Text::Owned(dev.driver_ver_version.clone())));
-        map.insert(Text::Borrowed("driver_package_strong_name"), BridgeValue::Text(Text::Owned(dev.driver_package_strong_name.clone())));
-        map.insert(Text::Borrowed("container_id"), BridgeValue::Text(Text::Owned(dev.container_id.clone())));
-        map.insert(Text::Borrowed("problem_code"), BridgeValue::Text(Text::Owned(dev.problem_code.clone())));
-        map.insert(Text::Borrowed("provider"), BridgeValue::Text(Text::Owned(dev.provider.clone())));
-        map.insert(Text::Borrowed("driver_id"), BridgeValue::Text(Text::Owned(dev.driver_id.clone())));
-        map.insert(Text::Borrowed("bus_reported_description"), BridgeValue::Text(Text::Owned(dev.bus_reported_description.clone())));
-        map.insert(Text::Borrowed("hwid"), BridgeValue::Text(Text::Owned(dev.hwid.clone())));
-        map.insert(Text::Borrowed("extended_infs"), BridgeValue::Text(Text::Owned(dev.extended_infs.clone())));
-        map.insert(Text::Borrowed("comp_id"), BridgeValue::Text(Text::Owned(dev.comp_id.clone())));
-        map.insert(Text::Borrowed("stack_id"), BridgeValue::Text(Text::Owned(dev.stack_id.clone())));
-        map.insert(Text::Borrowed("upper_class_filters"), BridgeValue::Text(Text::Owned(dev.upper_class_filters.clone())));
-        map.insert(Text::Borrowed("lower_class_filters"), BridgeValue::Text(Text::Owned(dev.lower_class_filters.clone())));
-        map.insert(Text::Borrowed("upper_filters"), BridgeValue::Text(Text::Owned(dev.upper_filters.clone())));
-        map.insert(Text::Borrowed("lower_filters"), BridgeValue::Text(Text::Owned(dev.lower_filters.clone())));
-        map.insert(Text::Borrowed("device_interface_classes"), BridgeValue::Text(Text::Owned(dev.device_interface_classes.clone())));
-        map.insert(Text::Borrowed("device_driver_flight_id"), BridgeValue::Text(Text::Owned(dev.device_driver_flight_id.clone())));
-        map.insert(Text::Borrowed("device_ext_drivers_flight_ids"), BridgeValue::Text(Text::Owned(dev.device_ext_drivers_flight_ids.clone())));
-        map.insert(Text::Borrowed("install_date"), BridgeValue::Text(Text::Owned(dev.install_date.clone())));
-        map.insert(Text::Borrowed("first_install_date"), BridgeValue::Text(Text::Owned(dev.first_install_date.clone())));
-        map.insert(Text::Borrowed("is_machine_container"), BridgeValue::Text(Text::Owned(dev.is_machine_container.clone())));
-        map.insert(Text::Borrowed("timestamp"), timestamp_to_bridge_value(dev.timestamp));
+        map.insert(
+            Text::Borrowed("model"),
+            BridgeValue::Text(Text::Owned(dev.model.clone())),
+        );
+        map.insert(
+            Text::Borrowed("manufacturer"),
+            BridgeValue::Text(Text::Owned(dev.manufacturer.clone())),
+        );
+        map.insert(
+            Text::Borrowed("driver_name"),
+            BridgeValue::Text(Text::Owned(dev.driver_name.clone())),
+        );
+        map.insert(
+            Text::Borrowed("parent_id"),
+            BridgeValue::Text(Text::Owned(dev.parent_id.clone())),
+        );
+        map.insert(
+            Text::Borrowed("matching_id"),
+            BridgeValue::Text(Text::Owned(dev.matching_id.clone())),
+        );
+        map.insert(
+            Text::Borrowed("class"),
+            BridgeValue::Text(Text::Owned(dev.class.clone())),
+        );
+        map.insert(
+            Text::Borrowed("class_guid"),
+            BridgeValue::Text(Text::Owned(dev.class_guid.clone())),
+        );
+        map.insert(
+            Text::Borrowed("description"),
+            BridgeValue::Text(Text::Owned(dev.description.clone())),
+        );
+        map.insert(
+            Text::Borrowed("enumerator"),
+            BridgeValue::Text(Text::Owned(dev.enumerator.clone())),
+        );
+        map.insert(
+            Text::Borrowed("service"),
+            BridgeValue::Text(Text::Owned(dev.service.clone())),
+        );
+        map.insert(
+            Text::Borrowed("install_state"),
+            BridgeValue::Text(Text::Owned(dev.install_state.clone())),
+        );
+        map.insert(
+            Text::Borrowed("device_state"),
+            BridgeValue::Text(Text::Owned(dev.device_state.clone())),
+        );
+        map.insert(
+            Text::Borrowed("inf"),
+            BridgeValue::Text(Text::Owned(dev.inf.clone())),
+        );
+        map.insert(
+            Text::Borrowed("driver_ver_date"),
+            BridgeValue::Text(Text::Owned(dev.driver_ver_date.clone())),
+        );
+        map.insert(
+            Text::Borrowed("driver_ver_version"),
+            BridgeValue::Text(Text::Owned(dev.driver_ver_version.clone())),
+        );
+        map.insert(
+            Text::Borrowed("driver_package_strong_name"),
+            BridgeValue::Text(Text::Owned(dev.driver_package_strong_name.clone())),
+        );
+        map.insert(
+            Text::Borrowed("container_id"),
+            BridgeValue::Text(Text::Owned(dev.container_id.clone())),
+        );
+        map.insert(
+            Text::Borrowed("problem_code"),
+            BridgeValue::Text(Text::Owned(dev.problem_code.clone())),
+        );
+        map.insert(
+            Text::Borrowed("provider"),
+            BridgeValue::Text(Text::Owned(dev.provider.clone())),
+        );
+        map.insert(
+            Text::Borrowed("driver_id"),
+            BridgeValue::Text(Text::Owned(dev.driver_id.clone())),
+        );
+        map.insert(
+            Text::Borrowed("bus_reported_description"),
+            BridgeValue::Text(Text::Owned(dev.bus_reported_description.clone())),
+        );
+        map.insert(
+            Text::Borrowed("hwid"),
+            BridgeValue::Text(Text::Owned(dev.hwid.clone())),
+        );
+        map.insert(
+            Text::Borrowed("extended_infs"),
+            BridgeValue::Text(Text::Owned(dev.extended_infs.clone())),
+        );
+        map.insert(
+            Text::Borrowed("comp_id"),
+            BridgeValue::Text(Text::Owned(dev.comp_id.clone())),
+        );
+        map.insert(
+            Text::Borrowed("stack_id"),
+            BridgeValue::Text(Text::Owned(dev.stack_id.clone())),
+        );
+        map.insert(
+            Text::Borrowed("upper_class_filters"),
+            BridgeValue::Text(Text::Owned(dev.upper_class_filters.clone())),
+        );
+        map.insert(
+            Text::Borrowed("lower_class_filters"),
+            BridgeValue::Text(Text::Owned(dev.lower_class_filters.clone())),
+        );
+        map.insert(
+            Text::Borrowed("upper_filters"),
+            BridgeValue::Text(Text::Owned(dev.upper_filters.clone())),
+        );
+        map.insert(
+            Text::Borrowed("lower_filters"),
+            BridgeValue::Text(Text::Owned(dev.lower_filters.clone())),
+        );
+        map.insert(
+            Text::Borrowed("device_interface_classes"),
+            BridgeValue::Text(Text::Owned(dev.device_interface_classes.clone())),
+        );
+        map.insert(
+            Text::Borrowed("device_driver_flight_id"),
+            BridgeValue::Text(Text::Owned(dev.device_driver_flight_id.clone())),
+        );
+        map.insert(
+            Text::Borrowed("device_ext_drivers_flight_ids"),
+            BridgeValue::Text(Text::Owned(dev.device_ext_drivers_flight_ids.clone())),
+        );
+        map.insert(
+            Text::Borrowed("install_date"),
+            BridgeValue::Text(Text::Owned(dev.install_date.clone())),
+        );
+        map.insert(
+            Text::Borrowed("first_install_date"),
+            BridgeValue::Text(Text::Owned(dev.first_install_date.clone())),
+        );
+        map.insert(
+            Text::Borrowed("is_machine_container"),
+            BridgeValue::Text(Text::Owned(dev.is_machine_container.clone())),
+        );
+        map.insert(
+            Text::Borrowed("timestamp"),
+            timestamp_to_bridge_value(dev.timestamp),
+        );
         BridgeValue::Map(map)
     }
 }
@@ -154,7 +262,8 @@ impl InventoryDevicePnpIter {
         let inf = read_value_string_or_empty(&key, "Inf");
         let driver_ver_date = read_value_string_or_empty(&key, "DriverVerDate");
         let driver_ver_version = read_value_string_or_empty(&key, "DriverVerVersion");
-        let driver_package_strong_name = read_value_string_or_empty(&key, "DriverPackageStrongName");
+        let driver_package_strong_name =
+            read_value_string_or_empty(&key, "DriverPackageStrongName");
         let container_id = read_value_string_or_empty(&key, "ContainerId");
         let problem_code = read_value_string_or_empty(&key, "ProblemCode");
         let provider = read_value_string_or_empty(&key, "Provider");
@@ -170,7 +279,8 @@ impl InventoryDevicePnpIter {
         let lower_filters = read_value_string_or_empty(&key, "LowerFilters");
         let device_interface_classes = read_value_string_or_empty(&key, "DeviceInterfaceClasses");
         let device_driver_flight_id = read_value_string_or_empty(&key, "DeviceDriverFlightId");
-        let device_ext_drivers_flight_ids = read_value_string_or_empty(&key, "DeviceExtDriversFlightIds");
+        let device_ext_drivers_flight_ids =
+            read_value_string_or_empty(&key, "DeviceExtDriversFlightIds");
         let install_date = read_value_string_or_empty(&key, "InstallDate");
         let first_install_date = read_value_string_or_empty(&key, "FirstInstallDate");
         let is_machine_container = read_value_string_or_empty(&key, "IsMachineContainer");
@@ -226,7 +336,10 @@ impl Iterator for InventoryDevicePnpIter {
             match self.build(&entry.name) {
                 Ok(v) => return Some(v),
                 Err(e) => {
-                    info!("Error parsing AmCache InventoryDevicePnp entry {}: {}", entry.name, e);
+                    info!(
+                        "Error parsing AmCache InventoryDevicePnp entry {}: {}",
+                        entry.name, e
+                    );
                     continue;
                 }
             }

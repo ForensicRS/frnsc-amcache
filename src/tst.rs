@@ -6,10 +6,19 @@ use frnsc_hive::reader::{open_hive_with_logs, HiveRegistryReader};
 use super::AmCacheReader;
 
 fn load_reader() -> HiveRegistryReader {
-    let fs: Arc<dyn FileSystem> = Arc::new(ChRootFileSystem::new("./artifacts/C", Arc::new(StdVirtualFS::new())));
+    let fs: Arc<dyn FileSystem> = Arc::new(ChRootFileSystem::new(
+        "./artifacts/C",
+        Arc::new(StdVirtualFS::new()),
+    ));
     let mut reader = HiveRegistryReader::new();
     let mut findings = Vec::new();
-    let hive_file = open_hive_with_logs(&fs, FPath::new(r"C:\Windows\AppCompat\Programs"), "Amcache.hve", &mut findings).unwrap();
+    let hive_file = open_hive_with_logs(
+        &fs,
+        FPath::new(r"C:\Windows\AppCompat\Programs"),
+        "Amcache.hve",
+        &mut findings,
+    )
+    .unwrap();
     reader.add_other("Amcache", hive_file);
     reader
 }

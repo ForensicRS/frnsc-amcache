@@ -2,9 +2,15 @@ use std::sync::Arc;
 
 use forensic_rs::prelude::*;
 
-use crate::common::{app::InventoryApplicationIter, app_file::InventoryApplicationFileIter, app_shortcut::InventoryApplicationShortcutIter, dev_container::InventoryDeviceContainerIter, dev_interface::InventoryDeviceInterfaceIter, dev_pnp::InventoryDevicePnpIter, dev_usb_hub::InventoryDeviceUsbHubClassIter, drv_binary::InventoryDriverBinaryIter, drv_package::InventoryDriverPackageIter};
+use crate::common::{
+    app::InventoryApplicationIter, app_file::InventoryApplicationFileIter,
+    app_shortcut::InventoryApplicationShortcutIter, dev_container::InventoryDeviceContainerIter,
+    dev_interface::InventoryDeviceInterfaceIter, dev_pnp::InventoryDevicePnpIter,
+    dev_usb_hub::InventoryDeviceUsbHubClassIter, drv_binary::InventoryDriverBinaryIter,
+    drv_package::InventoryDriverPackageIter,
+};
 
-#[path ="./tst.rs"]
+#[path = "./tst.rs"]
 #[cfg(test)]
 mod tst;
 

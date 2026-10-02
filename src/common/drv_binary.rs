@@ -21,74 +21,132 @@ pub struct InventoryDriverBinary {
     pub product_version: String,
     /// WdfVersion: Windows Driver Framework
     pub wdf_version: String,
-    pub driver_company : String,
-    pub driver_package_strong_name : String,
-    pub service : String,
-    pub driver_in_box : u32,
-    pub driver_signed : u32,
-    pub driver_is_kernel_mode : u32,
-    pub driver_id : String,
-    pub driver_last_write_time : String,
-    pub driver_type : u32,
-    pub driver_timestamp : u32,
-    pub driver_check_sum : u32,
-    pub image_size : u32,
+    pub driver_company: String,
+    pub driver_package_strong_name: String,
+    pub service: String,
+    pub driver_in_box: u32,
+    pub driver_signed: u32,
+    pub driver_is_kernel_mode: u32,
+    pub driver_id: String,
+    pub driver_last_write_time: String,
+    pub driver_type: u32,
+    pub driver_timestamp: u32,
+    pub driver_check_sum: u32,
+    pub image_size: u32,
     /// Last write timestamp
-    pub timestamp : Option<ForensicTimestamp>,
+    pub timestamp: Option<ForensicTimestamp>,
 }
 impl From<&InventoryDriverBinary> for BridgeValue {
     fn from(drv: &InventoryDriverBinary) -> Self {
         let mut map = BTreeMap::new();
-        map.insert(Text::Borrowed("driver_name"), BridgeValue::Text(Text::Owned(drv.driver_name.clone())));
-        map.insert(Text::Borrowed("inf"), BridgeValue::Text(Text::Owned(drv.inf.clone())));
-        map.insert(Text::Borrowed("driver_version"), BridgeValue::Text(Text::Owned(drv.driver_version.clone())));
-        map.insert(Text::Borrowed("product"), BridgeValue::Text(Text::Owned(drv.product.clone())));
-        map.insert(Text::Borrowed("product_version"), BridgeValue::Text(Text::Owned(drv.product_version.clone())));
-        map.insert(Text::Borrowed("wdf_version"), BridgeValue::Text(Text::Owned(drv.wdf_version.clone())));
-        map.insert(Text::Borrowed("driver_company"), BridgeValue::Text(Text::Owned(drv.driver_company.clone())));
-        map.insert(Text::Borrowed("driver_package_strong_name"), BridgeValue::Text(Text::Owned(drv.driver_package_strong_name.clone())));
-        map.insert(Text::Borrowed("service"), BridgeValue::Text(Text::Owned(drv.service.clone())));
-        map.insert(Text::Borrowed("driver_in_box"), BridgeValue::U64(drv.driver_in_box as u64));
-        map.insert(Text::Borrowed("driver_signed"), BridgeValue::U64(drv.driver_signed as u64));
-        map.insert(Text::Borrowed("driver_is_kernel_mode"), BridgeValue::U64(drv.driver_is_kernel_mode as u64));
-        map.insert(Text::Borrowed("driver_id"), BridgeValue::Text(Text::Owned(drv.driver_id.clone())));
-        map.insert(Text::Borrowed("driver_last_write_time"), BridgeValue::Text(Text::Owned(drv.driver_last_write_time.clone())));
-        map.insert(Text::Borrowed("driver_type"), BridgeValue::U64(drv.driver_type as u64));
-        map.insert(Text::Borrowed("driver_timestamp"), BridgeValue::U64(drv.driver_timestamp as u64));
-        map.insert(Text::Borrowed("driver_check_sum"), BridgeValue::U64(drv.driver_check_sum as u64));
-        map.insert(Text::Borrowed("image_size"), BridgeValue::U64(drv.image_size as u64));
-        map.insert(Text::Borrowed("timestamp"), timestamp_to_bridge_value(drv.timestamp));
+        map.insert(
+            Text::Borrowed("driver_name"),
+            BridgeValue::Text(Text::Owned(drv.driver_name.clone())),
+        );
+        map.insert(
+            Text::Borrowed("inf"),
+            BridgeValue::Text(Text::Owned(drv.inf.clone())),
+        );
+        map.insert(
+            Text::Borrowed("driver_version"),
+            BridgeValue::Text(Text::Owned(drv.driver_version.clone())),
+        );
+        map.insert(
+            Text::Borrowed("product"),
+            BridgeValue::Text(Text::Owned(drv.product.clone())),
+        );
+        map.insert(
+            Text::Borrowed("product_version"),
+            BridgeValue::Text(Text::Owned(drv.product_version.clone())),
+        );
+        map.insert(
+            Text::Borrowed("wdf_version"),
+            BridgeValue::Text(Text::Owned(drv.wdf_version.clone())),
+        );
+        map.insert(
+            Text::Borrowed("driver_company"),
+            BridgeValue::Text(Text::Owned(drv.driver_company.clone())),
+        );
+        map.insert(
+            Text::Borrowed("driver_package_strong_name"),
+            BridgeValue::Text(Text::Owned(drv.driver_package_strong_name.clone())),
+        );
+        map.insert(
+            Text::Borrowed("service"),
+            BridgeValue::Text(Text::Owned(drv.service.clone())),
+        );
+        map.insert(
+            Text::Borrowed("driver_in_box"),
+            BridgeValue::U64(drv.driver_in_box as u64),
+        );
+        map.insert(
+            Text::Borrowed("driver_signed"),
+            BridgeValue::U64(drv.driver_signed as u64),
+        );
+        map.insert(
+            Text::Borrowed("driver_is_kernel_mode"),
+            BridgeValue::U64(drv.driver_is_kernel_mode as u64),
+        );
+        map.insert(
+            Text::Borrowed("driver_id"),
+            BridgeValue::Text(Text::Owned(drv.driver_id.clone())),
+        );
+        map.insert(
+            Text::Borrowed("driver_last_write_time"),
+            BridgeValue::Text(Text::Owned(drv.driver_last_write_time.clone())),
+        );
+        map.insert(
+            Text::Borrowed("driver_type"),
+            BridgeValue::U64(drv.driver_type as u64),
+        );
+        map.insert(
+            Text::Borrowed("driver_timestamp"),
+            BridgeValue::U64(drv.driver_timestamp as u64),
+        );
+        map.insert(
+            Text::Borrowed("driver_check_sum"),
+            BridgeValue::U64(drv.driver_check_sum as u64),
+        );
+        map.insert(
+            Text::Borrowed("image_size"),
+            BridgeValue::U64(drv.image_size as u64),
+        );
+        map.insert(
+            Text::Borrowed("timestamp"),
+            timestamp_to_bridge_value(drv.timestamp),
+        );
         BridgeValue::Map(map)
     }
 }
 
 pub struct InventoryDriverBinaryIter {
-    pub(crate) key : OwnedRegKey,
-    pub(crate) entries : std::vec::IntoIter<KeyEntry>,
+    pub(crate) key: OwnedRegKey,
+    pub(crate) entries: std::vec::IntoIter<KeyEntry>,
 }
 
 impl InventoryDriverBinaryIter {
     fn build(&self, name: &str) -> ForensicResult<InventoryDriverBinary> {
         let key = self.key.open_child(name)?;
-        let driver_name : String = read_value_string_or_empty(&key, "DriverName");
+        let driver_name: String = read_value_string_or_empty(&key, "DriverName");
         let inf: String = read_value_string_or_empty(&key, "Inf");
-        let driver_version : String = read_value_string_or_empty(&key, "DriverVersion");
-        let product : String = read_value_string_or_empty(&key, "Product");
-        let product_version : String = read_value_string_or_empty(&key, "ProductVersion");
-        let wdf_version : String = read_value_string_or_empty(&key, "WdfVersion");
-        let driver_company : String = read_value_string_or_empty(&key, "DriverCompany");
-        let driver_package_strong_name = read_value_string_or_empty(&key, "DriverPackageStrongName");
+        let driver_version: String = read_value_string_or_empty(&key, "DriverVersion");
+        let product: String = read_value_string_or_empty(&key, "Product");
+        let product_version: String = read_value_string_or_empty(&key, "ProductVersion");
+        let wdf_version: String = read_value_string_or_empty(&key, "WdfVersion");
+        let driver_company: String = read_value_string_or_empty(&key, "DriverCompany");
+        let driver_package_strong_name =
+            read_value_string_or_empty(&key, "DriverPackageStrongName");
         let service = read_value_string_or_empty(&key, "Service");
-        let driver_in_box : u32 = read_value_u32_or_empty(&key, "DriverInBox");
-        let driver_signed : u32 = read_value_u32_or_empty(&key, "DriverSigned");
-        let driver_is_kernel_mode : u32 = read_value_u32_or_empty(&key, "DriverIsKernelMode");
+        let driver_in_box: u32 = read_value_u32_or_empty(&key, "DriverInBox");
+        let driver_signed: u32 = read_value_u32_or_empty(&key, "DriverSigned");
+        let driver_is_kernel_mode: u32 = read_value_u32_or_empty(&key, "DriverIsKernelMode");
 
         let driver_id = read_value_string_or_empty(&key, "DriverId");
         let driver_last_write_time = read_value_string_or_empty(&key, "DriverLastWriteTime");
-        let driver_type : u32 = read_value_u32_or_empty(&key, "DriverType");
-        let driver_timestamp : u32 = read_value_u32_or_empty(&key, "DriverTimeStamp");
-        let driver_check_sum : u32 = read_value_u32_or_empty(&key, "DriverCheckSum");
-        let image_size : u32 = read_value_u32_or_empty(&key, "ImageSize");
+        let driver_type: u32 = read_value_u32_or_empty(&key, "DriverType");
+        let driver_timestamp: u32 = read_value_u32_or_empty(&key, "DriverTimeStamp");
+        let driver_check_sum: u32 = read_value_u32_or_empty(&key, "DriverCheckSum");
+        let image_size: u32 = read_value_u32_or_empty(&key, "ImageSize");
 
         let key_info = key.info()?;
         Ok(InventoryDriverBinary {
@@ -110,7 +168,7 @@ impl InventoryDriverBinaryIter {
             driver_timestamp,
             driver_check_sum,
             image_size,
-            timestamp : key_info.last_write_time
+            timestamp: key_info.last_write_time,
         })
     }
 }
@@ -124,7 +182,10 @@ impl Iterator for InventoryDriverBinaryIter {
             match self.build(&entry.name) {
                 Ok(v) => return Some(v),
                 Err(e) => {
-                    info!("Error parsing AmCache InventoryDriverBinary entry {}: {}", entry.name, e);
+                    info!(
+                        "Error parsing AmCache InventoryDriverBinary entry {}: {}",
+                        entry.name, e
+                    );
                     continue;
                 }
             }
@@ -141,14 +202,25 @@ mod tests {
     use super::*;
 
     fn open_driver_binary_key() -> OwnedRegKey {
-        let fs: Arc<dyn FileSystem> = Arc::new(ChRootFileSystem::new("./artifacts/C", Arc::new(StdVirtualFS::new())));
+        let fs: Arc<dyn FileSystem> = Arc::new(ChRootFileSystem::new(
+            "./artifacts/C",
+            Arc::new(StdVirtualFS::new()),
+        ));
         let mut reader = HiveRegistryReader::new();
         let mut findings = Vec::new();
-        let hive_file = open_hive_with_logs(&fs, FPath::new(r"C:\Windows\AppCompat\Programs"), "Amcache.hve", &mut findings).unwrap();
+        let hive_file = open_hive_with_logs(
+            &fs,
+            FPath::new(r"C:\Windows\AppCompat\Programs"),
+            "Amcache.hve",
+            &mut findings,
+        )
+        .unwrap();
         reader.add_other("Amcache", hive_file);
         let root = reader.other_hive_root("Amcache").unwrap();
         let registry: Arc<dyn Registry> = Arc::new(reader);
-        let raw = registry.open_raw(&root, r"Root\InventoryDriverBinary").unwrap();
+        let raw = registry
+            .open_raw(&root, r"Root\InventoryDriverBinary")
+            .unwrap();
         OwnedRegKey::new(registry, raw)
     }
 
@@ -160,16 +232,30 @@ mod tests {
         let key = open_driver_binary_key();
         let good_entries = key.keys().unwrap();
         let good_count = good_entries.len();
-        assert!(good_count > 0, "fixture hive should have driver binary entries");
+        assert!(
+            good_count > 0,
+            "fixture hive should have driver binary entries"
+        );
 
         let mut entries_with_bad = good_entries.clone();
         entries_with_bad.insert(
             good_count / 2,
-            KeyEntry { name: "definitely-not-a-real-subkey".into(), last_write: None, allocated: true },
+            KeyEntry {
+                name: "definitely-not-a-real-subkey".into(),
+                last_write: None,
+                allocated: true,
+            },
         );
 
-        let iter = InventoryDriverBinaryIter { key, entries: entries_with_bad.into_iter() };
+        let iter = InventoryDriverBinaryIter {
+            key,
+            entries: entries_with_bad.into_iter(),
+        };
         let results: Vec<_> = iter.collect();
-        assert_eq!(results.len(), good_count, "iterator should skip the bad entry rather than stopping early");
+        assert_eq!(
+            results.len(),
+            good_count,
+            "iterator should skip the bad entry rather than stopping early"
+        );
     }
 }

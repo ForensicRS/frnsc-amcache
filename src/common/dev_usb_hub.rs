@@ -25,10 +25,22 @@ pub struct InventoryDeviceUsbHubClass {
 impl From<&InventoryDeviceUsbHubClass> for BridgeValue {
     fn from(hub: &InventoryDeviceUsbHubClass) -> Self {
         let mut map = BTreeMap::new();
-        map.insert(Text::Borrowed("total_user_connectable_ports"), BridgeValue::U64(hub.total_user_connectable_ports as u64));
-        map.insert(Text::Borrowed("total_user_connectable_type_c_ports"), BridgeValue::U64(hub.total_user_connectable_type_c_ports as u64));
-        map.insert(Text::Borrowed("inf"), BridgeValue::Text(Text::Owned(hub.inf.clone())));
-        map.insert(Text::Borrowed("timestamp"), timestamp_to_bridge_value(hub.timestamp));
+        map.insert(
+            Text::Borrowed("total_user_connectable_ports"),
+            BridgeValue::U64(hub.total_user_connectable_ports as u64),
+        );
+        map.insert(
+            Text::Borrowed("total_user_connectable_type_c_ports"),
+            BridgeValue::U64(hub.total_user_connectable_type_c_ports as u64),
+        );
+        map.insert(
+            Text::Borrowed("inf"),
+            BridgeValue::Text(Text::Owned(hub.inf.clone())),
+        );
+        map.insert(
+            Text::Borrowed("timestamp"),
+            timestamp_to_bridge_value(hub.timestamp),
+        );
         BridgeValue::Map(map)
     }
 }
@@ -41,8 +53,10 @@ pub struct InventoryDeviceUsbHubClassIter {
 impl InventoryDeviceUsbHubClassIter {
     fn build(&self, name: &str) -> ForensicResult<InventoryDeviceUsbHubClass> {
         let key = self.key.open_child(name)?;
-        let total_user_connectable_ports = read_value_u32_or_empty(&key, "TotalUserConnectablePorts");
-        let total_user_connectable_type_c_ports = read_value_u32_or_empty(&key, "TotalUserConnectableTypeCPorts");
+        let total_user_connectable_ports =
+            read_value_u32_or_empty(&key, "TotalUserConnectablePorts");
+        let total_user_connectable_type_c_ports =
+            read_value_u32_or_empty(&key, "TotalUserConnectableTypeCPorts");
         let inf = read_value_string_or_empty(&key, "Inf");
 
         let key_info = key.info()?;
@@ -64,7 +78,10 @@ impl Iterator for InventoryDeviceUsbHubClassIter {
             match self.build(&entry.name) {
                 Ok(v) => return Some(v),
                 Err(e) => {
-                    info!("Error parsing AmCache InventoryDeviceUsbHubClass entry {}: {}", entry.name, e);
+                    info!(
+                        "Error parsing AmCache InventoryDeviceUsbHubClass entry {}: {}",
+                        entry.name, e
+                    );
                     continue;
                 }
             }

@@ -43,21 +43,63 @@ pub struct InventoryDeviceContainer {
 impl From<&InventoryDeviceContainer> for BridgeValue {
     fn from(dev: &InventoryDeviceContainer) -> Self {
         let mut map = BTreeMap::new();
-        map.insert(Text::Borrowed("model_name"), BridgeValue::Text(Text::Owned(dev.model_name.clone())));
-        map.insert(Text::Borrowed("friendly_name"), BridgeValue::Text(Text::Owned(dev.friendly_name.clone())));
-        map.insert(Text::Borrowed("model_number"), BridgeValue::Text(Text::Owned(dev.model_number.clone())));
-        map.insert(Text::Borrowed("manufacturer"), BridgeValue::Text(Text::Owned(dev.manufacturer.clone())));
-        map.insert(Text::Borrowed("model_id"), BridgeValue::Text(Text::Owned(dev.model_id.clone())));
-        map.insert(Text::Borrowed("primary_category"), BridgeValue::Text(Text::Owned(dev.primary_category.clone())));
-        map.insert(Text::Borrowed("categories"), BridgeValue::Text(Text::Owned(dev.categories.clone())));
-        map.insert(Text::Borrowed("is_machine_container"), BridgeValue::U64(dev.is_machine_container as u64));
-        map.insert(Text::Borrowed("discovery_method"), BridgeValue::U64(dev.discovery_method as u64));
-        map.insert(Text::Borrowed("is_connected"), BridgeValue::U64(dev.is_connected as u64));
-        map.insert(Text::Borrowed("is_active"), BridgeValue::U64(dev.is_active as u64));
-        map.insert(Text::Borrowed("is_paired"), BridgeValue::U64(dev.is_paired as u64));
-        map.insert(Text::Borrowed("is_networked"), BridgeValue::U64(dev.is_networked as u64));
+        map.insert(
+            Text::Borrowed("model_name"),
+            BridgeValue::Text(Text::Owned(dev.model_name.clone())),
+        );
+        map.insert(
+            Text::Borrowed("friendly_name"),
+            BridgeValue::Text(Text::Owned(dev.friendly_name.clone())),
+        );
+        map.insert(
+            Text::Borrowed("model_number"),
+            BridgeValue::Text(Text::Owned(dev.model_number.clone())),
+        );
+        map.insert(
+            Text::Borrowed("manufacturer"),
+            BridgeValue::Text(Text::Owned(dev.manufacturer.clone())),
+        );
+        map.insert(
+            Text::Borrowed("model_id"),
+            BridgeValue::Text(Text::Owned(dev.model_id.clone())),
+        );
+        map.insert(
+            Text::Borrowed("primary_category"),
+            BridgeValue::Text(Text::Owned(dev.primary_category.clone())),
+        );
+        map.insert(
+            Text::Borrowed("categories"),
+            BridgeValue::Text(Text::Owned(dev.categories.clone())),
+        );
+        map.insert(
+            Text::Borrowed("is_machine_container"),
+            BridgeValue::U64(dev.is_machine_container as u64),
+        );
+        map.insert(
+            Text::Borrowed("discovery_method"),
+            BridgeValue::U64(dev.discovery_method as u64),
+        );
+        map.insert(
+            Text::Borrowed("is_connected"),
+            BridgeValue::U64(dev.is_connected as u64),
+        );
+        map.insert(
+            Text::Borrowed("is_active"),
+            BridgeValue::U64(dev.is_active as u64),
+        );
+        map.insert(
+            Text::Borrowed("is_paired"),
+            BridgeValue::U64(dev.is_paired as u64),
+        );
+        map.insert(
+            Text::Borrowed("is_networked"),
+            BridgeValue::U64(dev.is_networked as u64),
+        );
         map.insert(Text::Borrowed("state"), BridgeValue::U64(dev.state as u64));
-        map.insert(Text::Borrowed("timestamp"), timestamp_to_bridge_value(dev.timestamp));
+        map.insert(
+            Text::Borrowed("timestamp"),
+            timestamp_to_bridge_value(dev.timestamp),
+        );
         BridgeValue::Map(map)
     }
 }
@@ -71,18 +113,14 @@ impl InventoryDeviceContainerIter {
     fn build(&self, name: &str) -> ForensicResult<InventoryDeviceContainer> {
         let key = self.key.open_child(name)?;
         let model_name: String = read_value_string_or_empty(&key, "ModelName");
-        let friendly_name: String =
-            read_value_string_or_empty(&key, "FriendlyName");
+        let friendly_name: String = read_value_string_or_empty(&key, "FriendlyName");
         let model_number: String = read_value_string_or_empty(&key, "ModelNumber");
         let manufacturer: String = read_value_string_or_empty(&key, "Manufacturer");
         let model_id: String = read_value_string_or_empty(&key, "ModelId");
-        let primary_category: String =
-            read_value_string_or_empty(&key, "PrimaryCategory");
+        let primary_category: String = read_value_string_or_empty(&key, "PrimaryCategory");
         let categories: String = read_value_string_or_empty(&key, "Categories");
-        let is_machine_container: u32 =
-            read_value_u32_or_empty(&key, "IsMachineContainer");
-        let discovery_method: u32 =
-            read_value_u32_or_empty(&key, "DiscoveryMethod");
+        let is_machine_container: u32 = read_value_u32_or_empty(&key, "IsMachineContainer");
+        let discovery_method: u32 = read_value_u32_or_empty(&key, "DiscoveryMethod");
         let is_connected: u32 = read_value_u32_or_empty(&key, "IsConnected");
         let is_active: u32 = read_value_u32_or_empty(&key, "IsActive");
         let is_paired: u32 = read_value_u32_or_empty(&key, "IsPaired");
@@ -119,7 +157,10 @@ impl Iterator for InventoryDeviceContainerIter {
             match self.build(&entry.name) {
                 Ok(v) => return Some(v),
                 Err(e) => {
-                    info!("Error parsing AmCache InventoryDeviceContainer entry {}: {}", entry.name, e);
+                    info!(
+                        "Error parsing AmCache InventoryDeviceContainer entry {}: {}",
+                        entry.name, e
+                    );
                     continue;
                 }
             }

@@ -29,21 +29,66 @@ pub struct InventoryDriverPackage {
 impl From<&InventoryDriverPackage> for BridgeValue {
     fn from(pkg: &InventoryDriverPackage) -> Self {
         let mut map = BTreeMap::new();
-        map.insert(Text::Borrowed("class_guid"), BridgeValue::Text(Text::Owned(pkg.class_guid.clone())));
-        map.insert(Text::Borrowed("class"), BridgeValue::Text(Text::Owned(pkg.class.clone())));
-        map.insert(Text::Borrowed("directory"), BridgeValue::Text(Text::Owned(pkg.directory.clone())));
-        map.insert(Text::Borrowed("date"), BridgeValue::Text(Text::Owned(pkg.date.clone())));
-        map.insert(Text::Borrowed("version"), BridgeValue::Text(Text::Owned(pkg.version.clone())));
-        map.insert(Text::Borrowed("provider"), BridgeValue::Text(Text::Owned(pkg.provider.clone())));
-        map.insert(Text::Borrowed("submission_id"), BridgeValue::Text(Text::Owned(pkg.submission_id.clone())));
-        map.insert(Text::Borrowed("driver_inbox"), BridgeValue::U64(pkg.driver_inbox as u64));
-        map.insert(Text::Borrowed("inf"), BridgeValue::Text(Text::Owned(pkg.inf.clone())));
-        map.insert(Text::Borrowed("flight_ids"), BridgeValue::Text(Text::Owned(pkg.flight_ids.clone())));
-        map.insert(Text::Borrowed("recovery_ids"), BridgeValue::Text(Text::Owned(pkg.recovery_ids.clone())));
-        map.insert(Text::Borrowed("is_active"), BridgeValue::U64(pkg.is_active as u64));
-        map.insert(Text::Borrowed("hwids"), BridgeValue::Text(Text::Owned(pkg.hwids.clone())));
-        map.insert(Text::Borrowed("sysfile"), BridgeValue::Text(Text::Owned(pkg.sysfile.clone())));
-        map.insert(Text::Borrowed("timestamp"), timestamp_to_bridge_value(pkg.timestamp));
+        map.insert(
+            Text::Borrowed("class_guid"),
+            BridgeValue::Text(Text::Owned(pkg.class_guid.clone())),
+        );
+        map.insert(
+            Text::Borrowed("class"),
+            BridgeValue::Text(Text::Owned(pkg.class.clone())),
+        );
+        map.insert(
+            Text::Borrowed("directory"),
+            BridgeValue::Text(Text::Owned(pkg.directory.clone())),
+        );
+        map.insert(
+            Text::Borrowed("date"),
+            BridgeValue::Text(Text::Owned(pkg.date.clone())),
+        );
+        map.insert(
+            Text::Borrowed("version"),
+            BridgeValue::Text(Text::Owned(pkg.version.clone())),
+        );
+        map.insert(
+            Text::Borrowed("provider"),
+            BridgeValue::Text(Text::Owned(pkg.provider.clone())),
+        );
+        map.insert(
+            Text::Borrowed("submission_id"),
+            BridgeValue::Text(Text::Owned(pkg.submission_id.clone())),
+        );
+        map.insert(
+            Text::Borrowed("driver_inbox"),
+            BridgeValue::U64(pkg.driver_inbox as u64),
+        );
+        map.insert(
+            Text::Borrowed("inf"),
+            BridgeValue::Text(Text::Owned(pkg.inf.clone())),
+        );
+        map.insert(
+            Text::Borrowed("flight_ids"),
+            BridgeValue::Text(Text::Owned(pkg.flight_ids.clone())),
+        );
+        map.insert(
+            Text::Borrowed("recovery_ids"),
+            BridgeValue::Text(Text::Owned(pkg.recovery_ids.clone())),
+        );
+        map.insert(
+            Text::Borrowed("is_active"),
+            BridgeValue::U64(pkg.is_active as u64),
+        );
+        map.insert(
+            Text::Borrowed("hwids"),
+            BridgeValue::Text(Text::Owned(pkg.hwids.clone())),
+        );
+        map.insert(
+            Text::Borrowed("sysfile"),
+            BridgeValue::Text(Text::Owned(pkg.sysfile.clone())),
+        );
+        map.insert(
+            Text::Borrowed("timestamp"),
+            timestamp_to_bridge_value(pkg.timestamp),
+        );
         BridgeValue::Map(map)
     }
 }
@@ -101,7 +146,10 @@ impl Iterator for InventoryDriverPackageIter {
             match self.build(&entry.name) {
                 Ok(v) => return Some(v),
                 Err(e) => {
-                    info!("Error parsing AmCache InventoryDriverPackage entry {}: {}", entry.name, e);
+                    info!(
+                        "Error parsing AmCache InventoryDriverPackage entry {}: {}",
+                        entry.name, e
+                    );
                     continue;
                 }
             }

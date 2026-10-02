@@ -2,7 +2,10 @@ use std::collections::BTreeMap;
 
 use forensic_rs::prelude::*;
 
-use super::{empty_string, read_value_string_or_empty, read_value_u32_or_empty, read_value_u64_or_empty, timestamp_to_bridge_value};
+use super::{
+    empty_string, read_value_string_or_empty, read_value_u32_or_empty, read_value_u64_or_empty,
+    timestamp_to_bridge_value,
+};
 
 /// This event represents the basic metadata about a file on the system. The file must be part of an app and either have a block in the compatibility database or be part of an antivirus program.
 ///
@@ -38,18 +41,48 @@ pub struct InventoryApplicationFile {
 impl From<&InventoryApplicationFile> for BridgeValue {
     fn from(file: &InventoryApplicationFile) -> Self {
         let mut map = BTreeMap::new();
-        map.insert(Text::Borrowed("path"), BridgeValue::Text(Text::Owned(file.path.clone())));
-        map.insert(Text::Borrowed("product_version"), BridgeValue::Text(Text::Owned(file.product_version.clone())));
-        map.insert(Text::Borrowed("product_name"), BridgeValue::Text(Text::Owned(file.product_name.clone())));
-        map.insert(Text::Borrowed("program_id"), BridgeValue::Text(Text::Owned(file.program_id.clone())));
-        map.insert(Text::Borrowed("hash"), BridgeValue::Text(Text::Owned(file.hash.clone())));
-        map.insert(Text::Borrowed("publisher"), BridgeValue::Text(Text::Owned(file.publisher.clone())));
-        map.insert(Text::Borrowed("link_date"), BridgeValue::Text(Text::Owned(file.link_date.clone())));
-        map.insert(Text::Borrowed("language"), BridgeValue::U64(file.language as u64));
+        map.insert(
+            Text::Borrowed("path"),
+            BridgeValue::Text(Text::Owned(file.path.clone())),
+        );
+        map.insert(
+            Text::Borrowed("product_version"),
+            BridgeValue::Text(Text::Owned(file.product_version.clone())),
+        );
+        map.insert(
+            Text::Borrowed("product_name"),
+            BridgeValue::Text(Text::Owned(file.product_name.clone())),
+        );
+        map.insert(
+            Text::Borrowed("program_id"),
+            BridgeValue::Text(Text::Owned(file.program_id.clone())),
+        );
+        map.insert(
+            Text::Borrowed("hash"),
+            BridgeValue::Text(Text::Owned(file.hash.clone())),
+        );
+        map.insert(
+            Text::Borrowed("publisher"),
+            BridgeValue::Text(Text::Owned(file.publisher.clone())),
+        );
+        map.insert(
+            Text::Borrowed("link_date"),
+            BridgeValue::Text(Text::Owned(file.link_date.clone())),
+        );
+        map.insert(
+            Text::Borrowed("language"),
+            BridgeValue::U64(file.language as u64),
+        );
         map.insert(Text::Borrowed("size"), BridgeValue::U64(file.size));
-        map.insert(Text::Borrowed("bin_type"), BridgeValue::Text(Text::Owned(file.bin_type.clone())));
+        map.insert(
+            Text::Borrowed("bin_type"),
+            BridgeValue::Text(Text::Owned(file.bin_type.clone())),
+        );
         map.insert(Text::Borrowed("usn"), BridgeValue::U64(file.usn));
-        map.insert(Text::Borrowed("timestamp"), timestamp_to_bridge_value(file.timestamp));
+        map.insert(
+            Text::Borrowed("timestamp"),
+            timestamp_to_bridge_value(file.timestamp),
+        );
         BridgeValue::Map(map)
     }
 }
@@ -107,7 +140,10 @@ impl Iterator for InventoryApplicationFileIter {
             match self.build(&entry.name) {
                 Ok(v) => return Some(v),
                 Err(e) => {
-                    info!("Error parsing AmCache InventoryApplicationFile entry {}: {}", entry.name, e);
+                    info!(
+                        "Error parsing AmCache InventoryApplicationFile entry {}: {}",
+                        entry.name, e
+                    );
                     continue;
                 }
             }
@@ -130,15 +166,28 @@ mod tests {
     #[test]
     fn missing_product_version_defaults_to_empty_instead_of_dropping_the_entry() {
         let mut reg = TestingRegistry::new();
-        reg.add_value("HKLM\\SomeApp", "LowerCaseLongPath", RegValue::new_sz(r"c:\some\app.exe"));
+        reg.add_value(
+            "HKLM\\SomeApp",
+            "LowerCaseLongPath",
+            RegValue::new_sz(r"c:\some\app.exe"),
+        );
         let root = reg.root(PredefinedHive::LocalMachine).unwrap();
         let registry: Arc<dyn Registry> = Arc::new(reg);
         let key = OwnedRegKey::new(registry, root);
-        let entries = vec![KeyEntry { name: "SomeApp".into(), last_write: None, allocated: true }].into_iter();
+        let entries = vec![KeyEntry {
+            name: "SomeApp".into(),
+            last_write: None,
+            allocated: true,
+        }]
+        .into_iter();
 
         let iter = InventoryApplicationFileIter { key, entries };
         let results: Vec<_> = iter.collect();
-        assert_eq!(results.len(), 1, "entry should still be yielded even without a product version");
+        assert_eq!(
+            results.len(),
+            1,
+            "entry should still be yielded even without a product version"
+        );
         assert_eq!(results[0].product_version, "");
     }
 }
