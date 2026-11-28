@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 
+use forensic_rs::capabilities::CapabilityValue;
 use forensic_rs::prelude::*;
 
-use super::{read_value_string_or_empty, read_value_u32_or_empty, timestamp_to_bridge_value};
+use super::{read_value_string_or_empty, read_value_u32_or_empty, timestamp_to_capability_value};
 
 /// This event sends basic metadata about an application on the system.
 ///
@@ -55,98 +56,98 @@ pub struct InventoryApplication {
     pub timestamp: Option<ForensicTimestamp>,
 }
 
-impl From<&InventoryApplication> for BridgeValue {
+impl From<&InventoryApplication> for CapabilityValue {
     fn from(app: &InventoryApplication) -> Self {
         let mut map = BTreeMap::new();
         map.insert(
             Text::Borrowed("program_id"),
-            BridgeValue::Text(Text::Owned(app.program_id.clone())),
+            CapabilityValue::Text(Text::Owned(app.program_id.clone())),
         );
         map.insert(
             Text::Borrowed("program_instance_id"),
-            BridgeValue::Text(Text::Owned(app.program_instance_id.clone())),
+            CapabilityValue::Text(Text::Owned(app.program_instance_id.clone())),
         );
         map.insert(
             Text::Borrowed("name"),
-            BridgeValue::Text(Text::Owned(app.name.clone())),
+            CapabilityValue::Text(Text::Owned(app.name.clone())),
         );
         map.insert(
             Text::Borrowed("version"),
-            BridgeValue::Text(Text::Owned(app.version.clone())),
+            CapabilityValue::Text(Text::Owned(app.version.clone())),
         );
         map.insert(
             Text::Borrowed("publisher"),
-            BridgeValue::Text(Text::Owned(app.publisher.clone())),
+            CapabilityValue::Text(Text::Owned(app.publisher.clone())),
         );
         map.insert(
             Text::Borrowed("language"),
-            BridgeValue::U64(app.language as u64),
+            CapabilityValue::U64(app.language as u64),
         );
         map.insert(
             Text::Borrowed("source"),
-            BridgeValue::Text(Text::Owned(app.source.clone())),
+            CapabilityValue::Text(Text::Owned(app.source.clone())),
         );
         map.insert(
             Text::Borrowed("type"),
-            BridgeValue::Text(Text::Owned(app.r#type.clone())),
+            CapabilityValue::Text(Text::Owned(app.r#type.clone())),
         );
         map.insert(
             Text::Borrowed("store_app_type"),
-            BridgeValue::Text(Text::Owned(app.store_app_type.clone())),
+            CapabilityValue::Text(Text::Owned(app.store_app_type.clone())),
         );
         map.insert(
             Text::Borrowed("msi_package_code"),
-            BridgeValue::Text(Text::Owned(app.msi_package_code.clone())),
+            CapabilityValue::Text(Text::Owned(app.msi_package_code.clone())),
         );
         map.insert(
             Text::Borrowed("msi_product_code"),
-            BridgeValue::Text(Text::Owned(app.msi_product_code.clone())),
+            CapabilityValue::Text(Text::Owned(app.msi_product_code.clone())),
         );
         map.insert(
             Text::Borrowed("hidden_arp"),
-            BridgeValue::U64(app.hidden_arp as u64),
+            CapabilityValue::U64(app.hidden_arp as u64),
         );
         map.insert(
             Text::Borrowed("inbox_modern_app"),
-            BridgeValue::U64(app.inbox_modern_app as u64),
+            CapabilityValue::U64(app.inbox_modern_app as u64),
         );
         map.insert(
             Text::Borrowed("os_version_at_install_time"),
-            BridgeValue::Text(Text::Owned(app.os_version_at_install_time.clone())),
+            CapabilityValue::Text(Text::Owned(app.os_version_at_install_time.clone())),
         );
         map.insert(
             Text::Borrowed("install_date"),
-            BridgeValue::Text(Text::Owned(app.install_date.clone())),
+            CapabilityValue::Text(Text::Owned(app.install_date.clone())),
         );
         map.insert(
             Text::Borrowed("package_full_name"),
-            BridgeValue::Text(Text::Owned(app.package_full_name.clone())),
+            CapabilityValue::Text(Text::Owned(app.package_full_name.clone())),
         );
         map.insert(
             Text::Borrowed("manifest_path"),
-            BridgeValue::Text(Text::Owned(app.manifest_path.clone())),
+            CapabilityValue::Text(Text::Owned(app.manifest_path.clone())),
         );
         map.insert(
             Text::Borrowed("bundle_manifest_path"),
-            BridgeValue::Text(Text::Owned(app.bundle_manifest_path.clone())),
+            CapabilityValue::Text(Text::Owned(app.bundle_manifest_path.clone())),
         );
         map.insert(
             Text::Borrowed("root_dir_path"),
-            BridgeValue::Text(Text::Owned(app.root_dir_path.clone())),
+            CapabilityValue::Text(Text::Owned(app.root_dir_path.clone())),
         );
         map.insert(
             Text::Borrowed("uninstall_string"),
-            BridgeValue::Text(Text::Owned(app.uninstall_string.clone())),
+            CapabilityValue::Text(Text::Owned(app.uninstall_string.clone())),
         );
         map.insert(
             Text::Borrowed("registry_key_path"),
-            BridgeValue::Text(Text::Owned(app.registry_key_path.clone())),
+            CapabilityValue::Text(Text::Owned(app.registry_key_path.clone())),
         );
         map.insert(
             Text::Borrowed("timestamp"),
-            timestamp_to_bridge_value(app.timestamp),
+            timestamp_to_capability_value(app.timestamp),
         );
-        BridgeValue::Map(map)
+        CapabilityValue::Object(map)
     }
 }
 
@@ -279,11 +280,7 @@ mod tests {
         let mut entries_with_bad = good_entries.clone();
         entries_with_bad.insert(
             good_count / 2,
-            KeyEntry {
-                name: "definitely-not-a-real-subkey".into(),
-                last_write: None,
-                allocated: true,
-            },
+            KeyEntry::new("definitely-not-a-real-subkey", None, true),
         );
 
         let iter = InventoryApplicationIter {

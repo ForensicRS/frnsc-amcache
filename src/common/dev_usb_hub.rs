@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 
+use forensic_rs::capabilities::CapabilityValue;
 use forensic_rs::prelude::*;
 
-use super::{read_value_string_or_empty, read_value_u32_or_empty, timestamp_to_bridge_value};
+use super::{read_value_string_or_empty, read_value_u32_or_empty, timestamp_to_capability_value};
 
 /// This event sends basic metadata about the USB hubs present on the system. In the reference
 /// fixture there is exactly one entry per hive, keyed `DeviceUsbHubClass`, but this iterates
@@ -22,26 +23,26 @@ pub struct InventoryDeviceUsbHubClass {
     pub timestamp: Option<ForensicTimestamp>,
 }
 
-impl From<&InventoryDeviceUsbHubClass> for BridgeValue {
+impl From<&InventoryDeviceUsbHubClass> for CapabilityValue {
     fn from(hub: &InventoryDeviceUsbHubClass) -> Self {
         let mut map = BTreeMap::new();
         map.insert(
             Text::Borrowed("total_user_connectable_ports"),
-            BridgeValue::U64(hub.total_user_connectable_ports as u64),
+            CapabilityValue::U64(hub.total_user_connectable_ports as u64),
         );
         map.insert(
             Text::Borrowed("total_user_connectable_type_c_ports"),
-            BridgeValue::U64(hub.total_user_connectable_type_c_ports as u64),
+            CapabilityValue::U64(hub.total_user_connectable_type_c_ports as u64),
         );
         map.insert(
             Text::Borrowed("inf"),
-            BridgeValue::Text(Text::Owned(hub.inf.clone())),
+            CapabilityValue::Text(Text::Owned(hub.inf.clone())),
         );
         map.insert(
             Text::Borrowed("timestamp"),
-            timestamp_to_bridge_value(hub.timestamp),
+            timestamp_to_capability_value(hub.timestamp),
         );
-        BridgeValue::Map(map)
+        CapabilityValue::Object(map)
     }
 }
 

@@ -1,3 +1,4 @@
+use forensic_rs::capabilities::CapabilityValue;
 use forensic_rs::prelude::*;
 
 pub mod app;
@@ -11,7 +12,7 @@ pub mod drv_binary;
 pub mod drv_package;
 
 pub(crate) fn empty_string<E>(_: E) -> RegValue {
-    RegValue::SZ(String::default())
+    RegValue::new_sz("")
 }
 
 pub(crate) fn empty_u32<E>(_: E) -> RegValue {
@@ -42,8 +43,9 @@ pub(crate) fn read_value_u64_or_empty(key: &OwnedRegKey, name: &str) -> u64 {
         .unwrap_or_default()
 }
 
-/// Maps a record's last-write timestamp to a `BridgeValue`, used by every
-/// `From<&T> for BridgeValue` impl in this module's submodules.
-pub(crate) fn timestamp_to_bridge_value(ts: Option<ForensicTimestamp>) -> BridgeValue {
-    ts.map(BridgeValue::Timestamp).unwrap_or(BridgeValue::Null)
+/// Maps a record's last-write timestamp to a `CapabilityValue`, used by every
+/// `From<&T> for CapabilityValue` impl in this module's submodules.
+pub(crate) fn timestamp_to_capability_value(ts: Option<ForensicTimestamp>) -> CapabilityValue {
+    ts.map(CapabilityValue::Timestamp)
+        .unwrap_or(CapabilityValue::Null)
 }

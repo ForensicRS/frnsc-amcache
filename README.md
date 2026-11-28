@@ -10,7 +10,7 @@ This repository provides a Rust-based tool for parsing and analyzing the AmCache
 * Supports: InventoryApplicationShortcut, InventoryApplication, InventoryApplicationFile, InventoryDeviceContainer, InventoryDeviceInterface, InventoryDevicePnp, InventoryDeviceUsbHubClass, InventoryDriverBinary and InventoryDriverPackage.
 * Provides structured output for forensic analysis.
 * Fast and efficient parsing using Rust.
-* Three ways to consume the data: a direct reader API, a [forensic-rs](https://github.com/ForensicRS/forensic-rs) triage-pipeline parser, and a Bridge/`ProviderHook` integration for interactive, lazily-paginated exploration.
+* Three ways to consume the data: a direct reader API, a [forensic-rs](https://github.com/ForensicRS/forensic-rs) triage-pipeline parser, and a capability-layer `ProviderHook` integration (served through the bridge) for interactive, lazily-paginated exploration.
 
 ### Documentation
 
@@ -128,7 +128,7 @@ Fields are namespaced `"amcache.<record>.<field>"` (e.g. `"amcache.application.p
 
 ### Bridge / virtual filesystem integration
 
-Every record struct in `frnsc_amcache::common` also implements `From<&T> for BridgeValue`, so `AmCacheReader` can back a forensic-rs `ProviderHook`: a hook can recognize `Amcache.hve` by content, expose its nine inventories as virtual children of that file, and page through records on demand — nothing is parsed until a caller actually asks for it, so a category with millions of entries costs nothing until it's browsed. `AmCacheReader`'s `*_count()` methods (e.g. `applications_count()`) support this by returning a subkey count without parsing any entries.
+Every record struct in `frnsc_amcache::common` also implements `From<&T> for CapabilityValue`, so `AmCacheReader` can back a forensic-rs `ProviderHook` (attached with `HookedProvider`): a hook can recognize `Amcache.hve` by content, expose its nine inventories under that file's `[amcache]` child, and page through records on demand — nothing is parsed until a caller actually asks for it, so a category with millions of entries costs nothing until it's browsed. `AmCacheReader`'s `*_count()` methods (e.g. `applications_count()`) support this by returning a subkey count without parsing any entries.
 
 See `examples/bridge_amcache.rs` for a complete `ProviderHook` implementation driven end-to-end through a `BridgeClient`, including listing categories, paging records, and reading a single record by index.
 

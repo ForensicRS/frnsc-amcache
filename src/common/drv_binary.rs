@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 
+use forensic_rs::capabilities::CapabilityValue;
 use forensic_rs::prelude::*;
 
-use super::{read_value_string_or_empty, read_value_u32_or_empty, timestamp_to_bridge_value};
+use super::{read_value_string_or_empty, read_value_u32_or_empty, timestamp_to_capability_value};
 
 /// This event sends basic metadata about driver binaries running on the system.
 ///
@@ -36,86 +37,86 @@ pub struct InventoryDriverBinary {
     /// Last write timestamp
     pub timestamp: Option<ForensicTimestamp>,
 }
-impl From<&InventoryDriverBinary> for BridgeValue {
+impl From<&InventoryDriverBinary> for CapabilityValue {
     fn from(drv: &InventoryDriverBinary) -> Self {
         let mut map = BTreeMap::new();
         map.insert(
             Text::Borrowed("driver_name"),
-            BridgeValue::Text(Text::Owned(drv.driver_name.clone())),
+            CapabilityValue::Text(Text::Owned(drv.driver_name.clone())),
         );
         map.insert(
             Text::Borrowed("inf"),
-            BridgeValue::Text(Text::Owned(drv.inf.clone())),
+            CapabilityValue::Text(Text::Owned(drv.inf.clone())),
         );
         map.insert(
             Text::Borrowed("driver_version"),
-            BridgeValue::Text(Text::Owned(drv.driver_version.clone())),
+            CapabilityValue::Text(Text::Owned(drv.driver_version.clone())),
         );
         map.insert(
             Text::Borrowed("product"),
-            BridgeValue::Text(Text::Owned(drv.product.clone())),
+            CapabilityValue::Text(Text::Owned(drv.product.clone())),
         );
         map.insert(
             Text::Borrowed("product_version"),
-            BridgeValue::Text(Text::Owned(drv.product_version.clone())),
+            CapabilityValue::Text(Text::Owned(drv.product_version.clone())),
         );
         map.insert(
             Text::Borrowed("wdf_version"),
-            BridgeValue::Text(Text::Owned(drv.wdf_version.clone())),
+            CapabilityValue::Text(Text::Owned(drv.wdf_version.clone())),
         );
         map.insert(
             Text::Borrowed("driver_company"),
-            BridgeValue::Text(Text::Owned(drv.driver_company.clone())),
+            CapabilityValue::Text(Text::Owned(drv.driver_company.clone())),
         );
         map.insert(
             Text::Borrowed("driver_package_strong_name"),
-            BridgeValue::Text(Text::Owned(drv.driver_package_strong_name.clone())),
+            CapabilityValue::Text(Text::Owned(drv.driver_package_strong_name.clone())),
         );
         map.insert(
             Text::Borrowed("service"),
-            BridgeValue::Text(Text::Owned(drv.service.clone())),
+            CapabilityValue::Text(Text::Owned(drv.service.clone())),
         );
         map.insert(
             Text::Borrowed("driver_in_box"),
-            BridgeValue::U64(drv.driver_in_box as u64),
+            CapabilityValue::U64(drv.driver_in_box as u64),
         );
         map.insert(
             Text::Borrowed("driver_signed"),
-            BridgeValue::U64(drv.driver_signed as u64),
+            CapabilityValue::U64(drv.driver_signed as u64),
         );
         map.insert(
             Text::Borrowed("driver_is_kernel_mode"),
-            BridgeValue::U64(drv.driver_is_kernel_mode as u64),
+            CapabilityValue::U64(drv.driver_is_kernel_mode as u64),
         );
         map.insert(
             Text::Borrowed("driver_id"),
-            BridgeValue::Text(Text::Owned(drv.driver_id.clone())),
+            CapabilityValue::Text(Text::Owned(drv.driver_id.clone())),
         );
         map.insert(
             Text::Borrowed("driver_last_write_time"),
-            BridgeValue::Text(Text::Owned(drv.driver_last_write_time.clone())),
+            CapabilityValue::Text(Text::Owned(drv.driver_last_write_time.clone())),
         );
         map.insert(
             Text::Borrowed("driver_type"),
-            BridgeValue::U64(drv.driver_type as u64),
+            CapabilityValue::U64(drv.driver_type as u64),
         );
         map.insert(
             Text::Borrowed("driver_timestamp"),
-            BridgeValue::U64(drv.driver_timestamp as u64),
+            CapabilityValue::U64(drv.driver_timestamp as u64),
         );
         map.insert(
             Text::Borrowed("driver_check_sum"),
-            BridgeValue::U64(drv.driver_check_sum as u64),
+            CapabilityValue::U64(drv.driver_check_sum as u64),
         );
         map.insert(
             Text::Borrowed("image_size"),
-            BridgeValue::U64(drv.image_size as u64),
+            CapabilityValue::U64(drv.image_size as u64),
         );
         map.insert(
             Text::Borrowed("timestamp"),
-            timestamp_to_bridge_value(drv.timestamp),
+            timestamp_to_capability_value(drv.timestamp),
         );
-        BridgeValue::Map(map)
+        CapabilityValue::Object(map)
     }
 }
 
@@ -240,11 +241,7 @@ mod tests {
         let mut entries_with_bad = good_entries.clone();
         entries_with_bad.insert(
             good_count / 2,
-            KeyEntry {
-                name: "definitely-not-a-real-subkey".into(),
-                last_write: None,
-                allocated: true,
-            },
+            KeyEntry::new("definitely-not-a-real-subkey", None, true),
         );
 
         let iter = InventoryDriverBinaryIter {

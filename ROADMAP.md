@@ -4,7 +4,7 @@ Future work for `frnsc-amcache`, organized by category. See [CHANGELOG.md](CHANG
 
 ## Shipped inventory types
 
-`InventoryApplication`, `InventoryApplicationFile`, `InventoryApplicationShortcut`, `InventoryDeviceContainer`, `InventoryDeviceInterface`, `InventoryDevicePnp`, `InventoryDeviceUsbHubClass`, `InventoryDriverBinary`, `InventoryDriverPackage` — each available through the direct `AmCacheReader` API, the `AmCacheParserFactory` triage-pipeline, and the `BridgeValue`/`ProviderHook` integration.
+`InventoryApplication`, `InventoryApplicationFile`, `InventoryApplicationShortcut`, `InventoryDeviceContainer`, `InventoryDeviceInterface`, `InventoryDevicePnp`, `InventoryDeviceUsbHubClass`, `InventoryDriverBinary`, `InventoryDriverPackage` — each available through the direct `AmCacheReader` API, the `AmCacheParserFactory` triage-pipeline, and the `CapabilityValue`/`ProviderHook` integration.
 
 ## Planned inventory types
 

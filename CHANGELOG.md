@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### Changed
+- Builds against the current forensic-rs 0.14 API, where the bridge's own value and provider
+  types are gone in favour of the capability layer. Every record struct now implements
+  `From<&T> for CapabilityValue` (an `Object` with the same keys) instead of
+  `From<&T> for BridgeValue`. `examples/bridge_amcache.rs` attaches its `ProviderHook` with
+  `HookedProvider` over a `VfsProvider`: the parsed tree now lives under the hive file's
+  `[amcache]` child (`.../Amcache.hve/[amcache]/Applications/0`) instead of directly under the
+  file, records are read as `ResourceContent::Structured`, and the provider is addressed by its
+  descriptor ID, `filesystem`.
+- The pipeline example's sink and test collector report their `version()`.
+
 ### Added
 - Three new inventory types, following the same `AmCacheReader` / `AmCacheParserFactory` / `BridgeValue` triple-integration pattern as the original six: `InventoryDevicePnp` (Plug and Play device + driver metadata, 70 entries in the reference fixture), `InventoryDeviceInterface` (per-machine sensor-interface availability flags), and `InventoryDeviceUsbHubClass` (USB hub port counts). `DeviceCensus`, `DriverPackageExtended`, and `InventoryDeviceMediaClass` remain unimplemented — see `ROADMAP.md` for why.
 

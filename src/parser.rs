@@ -770,6 +770,10 @@ mod tests {
     struct RecordCollector(Arc<Mutex<Vec<ForensicData>>>);
 
     impl TriageSink for RecordCollector {
+        fn version(&self) -> &str {
+            env!("CARGO_PKG_VERSION")
+        }
+
         fn name(&self) -> &str {
             "record_collector"
         }
@@ -829,7 +833,7 @@ mod tests {
         let data = |v: u32| {
             let mut d = ForensicData::new(
                 "h",
-                Artifact::Unknown,
+                Artifact::UNKNOWN,
                 forensic_rs::utils::testing::test_provenance_id(),
             );
             d.set("v", v);

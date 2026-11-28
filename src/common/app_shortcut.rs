@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 
+use forensic_rs::capabilities::CapabilityValue;
 use forensic_rs::prelude::*;
 
-use super::{read_value_string_or_empty, timestamp_to_bridge_value};
+use super::{read_value_string_or_empty, timestamp_to_capability_value};
 
 #[derive(Clone, Debug, Default)]
 pub struct InventoryApplicationShortcut {
@@ -13,30 +14,30 @@ pub struct InventoryApplicationShortcut {
     pub timestamp: Option<ForensicTimestamp>,
 }
 
-impl From<&InventoryApplicationShortcut> for BridgeValue {
+impl From<&InventoryApplicationShortcut> for CapabilityValue {
     fn from(shortcut: &InventoryApplicationShortcut) -> Self {
         let mut map = BTreeMap::new();
         map.insert(
             Text::Borrowed("path"),
-            BridgeValue::Text(Text::Owned(shortcut.path.clone())),
+            CapabilityValue::Text(Text::Owned(shortcut.path.clone())),
         );
         map.insert(
             Text::Borrowed("target_path"),
-            BridgeValue::Text(Text::Owned(shortcut.target_path.clone())),
+            CapabilityValue::Text(Text::Owned(shortcut.target_path.clone())),
         );
         map.insert(
             Text::Borrowed("aum_id"),
-            BridgeValue::Text(Text::Owned(shortcut.aum_id.clone())),
+            CapabilityValue::Text(Text::Owned(shortcut.aum_id.clone())),
         );
         map.insert(
             Text::Borrowed("program_id"),
-            BridgeValue::Text(Text::Owned(shortcut.program_id.clone())),
+            CapabilityValue::Text(Text::Owned(shortcut.program_id.clone())),
         );
         map.insert(
             Text::Borrowed("timestamp"),
-            timestamp_to_bridge_value(shortcut.timestamp),
+            timestamp_to_capability_value(shortcut.timestamp),
         );
-        BridgeValue::Map(map)
+        CapabilityValue::Object(map)
     }
 }
 

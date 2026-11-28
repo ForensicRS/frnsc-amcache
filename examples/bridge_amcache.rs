@@ -1,6 +1,12 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use forensic_rs::bridge::client::BridgeClient;
+use forensic_rs::bridge::server::ForensicBridgeBuilder;
+use forensic_rs::capabilities::{
+    CapabilityError, CapabilityErrorKind, CapabilityResult, CapabilityValue, HookedProvider, Page,
+    PageRequest, ProviderHook, ResourceContent, ResourceMetadata, VfsProvider, VirtualEntry,
+};
 use forensic_rs::prelude::testing::InMemoryVirtualFileSystem;
 use forensic_rs::prelude::*;
 use frnsc_amcache::amcache::AmCacheReader;
@@ -10,9 +16,9 @@ const AMCACHE_PATH: &str = "Windows/AppCompat/Programs/Amcache.hve";
 
 /// A `ProviderHook` that recognizes `Amcache.hve` by content (not just name)
 /// inside a plain `VfsProvider`-served filesystem, and exposes its parsed
-/// AmCache categories/records as that file's virtual children — the file
+/// AmCache categories/records under that file's `[amcache]` child — the file
 /// stays a normal, readable leaf, and is *also* a node you can list further,
-/// entirely through forensic-rs's stock hook-dispatch machinery (no bespoke
+/// entirely through forensic-rs's stock `HookedProvider` (no bespoke
 /// provider needed).
 ///
 /// Deliberately holds no parsed records: every `virtual_children`/
@@ -57,21 +63,19 @@ impl AmcacheHook {
         category: &str,
         offset: u64,
         limit: u64,
-    ) -> ForensicResult<Option<(Vec<NodeEntry>, u64)>> {
+    ) -> ForensicResult<Option<(Vec<VirtualEntry>, u64)>> {
         fn page<T>(
             items: impl Iterator<Item = T>,
             offset: u64,
             limit: u64,
             describe: impl Fn(&T) -> String,
-        ) -> Vec<NodeEntry> {
+        ) -> Vec<VirtualEntry> {
             items
                 .enumerate()
-                .skip(offset as usize)
-                .take(limit as usize)
-                .map(|(idx, item)| NodeEntry {
-                    name: Text::Owned(idx.to_string()),
-                    node_type: NodeType::Leaf,
-                    description: Some(Text::Owned(describe(&item))),
+                .skip(usize::try_from(offset).unwrap_or(usize::MAX))
+                .take(usize::try_from(limit).unwrap_or(usize::MAX))
+                .map(|(idx, item)| {
+                    VirtualEntry::leaf(idx.to_string()).with_description(describe(&item))
                 })
                 .collect()
         }
@@ -137,45 +141,45 @@ impl AmcacheHook {
 
     /// Fetches exactly one record via `Iterator::nth`, without materializing
     /// or retaining anything beyond it.
-    fn record_value(&self, category: &str, idx: usize) -> ForensicResult<Option<BridgeValue>> {
+    fn record_value(&self, category: &str, idx: usize) -> ForensicResult<Option<CapabilityValue>> {
         let amcache = &self.amcache;
         Ok(match category {
             "Applications" => amcache
                 .applications()?
                 .nth(idx)
-                .map(|v| BridgeValue::from(&v)),
+                .map(|v| CapabilityValue::from(&v)),
             "ApplicationFiles" => amcache
                 .application_files()?
                 .nth(idx)
-                .map(|v| BridgeValue::from(&v)),
+                .map(|v| CapabilityValue::from(&v)),
             "ApplicationShortcuts" => amcache
                 .application_shortcuts()?
                 .nth(idx)
-                .map(|v| BridgeValue::from(&v)),
+                .map(|v| CapabilityValue::from(&v)),
             "DeviceContainers" => amcache
                 .device_containers()?
                 .nth(idx)
-                .map(|v| BridgeValue::from(&v)),
+                .map(|v| CapabilityValue::from(&v)),
             "DriverBinaries" => amcache
                 .driver_binaries()?
                 .nth(idx)
-                .map(|v| BridgeValue::from(&v)),
+                .map(|v| CapabilityValue::from(&v)),
             "DriverPackages" => amcache
                 .driver_package()?
                 .nth(idx)
-                .map(|v| BridgeValue::from(&v)),
+                .map(|v| CapabilityValue::from(&v)),
             "DevicePnps" => amcache
                 .device_pnps()?
                 .nth(idx)
-                .map(|v| BridgeValue::from(&v)),
+                .map(|v| CapabilityValue::from(&v)),
             "DeviceInterfaces" => amcache
                 .device_interfaces()?
                 .nth(idx)
-                .map(|v| BridgeValue::from(&v)),
+                .map(|v| CapabilityValue::from(&v)),
             "DeviceUsbHubClasses" => amcache
                 .device_usb_hub_classes()?
                 .nth(idx)
-                .map(|v| BridgeValue::from(&v)),
+                .map(|v| CapabilityValue::from(&v)),
             _ => None,
         })
     }
@@ -193,6 +197,25 @@ const CATEGORIES: &[&str] = &[
     "DeviceUsbHubClasses",
 ];
 
+/// The capability error for a failed AmCache read.
+fn amcache_error(error: ForensicError) -> CapabilityError {
+    CapabilityError::from_forensic(&error, "AmCache record")
+}
+
+fn not_found(what: String) -> CapabilityError {
+    CapabilityError::new(CapabilityErrorKind::NotFound, what)
+}
+
+fn ensure_not_cancelled(cancellation: &CancellationToken) -> CapabilityResult<()> {
+    if cancellation.is_cancelled() {
+        return Err(CapabilityError::new(
+            CapabilityErrorKind::Cancelled,
+            "operation cancelled",
+        ));
+    }
+    Ok(())
+}
+
 impl ProviderHook for AmcacheHook {
     fn name(&self) -> &str {
         "amcache"
@@ -202,57 +225,58 @@ impl ProviderHook for AmcacheHook {
         path.ends_with("Amcache.hve")
     }
 
-    fn matches_value(&self, _path: &str, value: &BridgeValue) -> bool {
-        // `value` is only a bounded content peek (see `VfsProvider::resolve_hook`
-        // in forensic-rs) — enough to check the registry hive's magic bytes.
-        matches!(value, BridgeValue::Binary(bytes) if bytes.starts_with(b"regf"))
+    fn matches_value(&self, _path: &str, value: &CapabilityValue) -> bool {
+        // `value` is only a bounded content peek (`HOOK_PROBE_LEN` bytes, see
+        // `VfsProvider::probe_value` in forensic-rs) — enough to check the
+        // registry hive's magic bytes.
+        matches!(value, CapabilityValue::Bytes(bytes) if bytes.starts_with(b"regf"))
     }
 
     fn virtual_children(
         &self,
         _parent_path: &str,
-        _parent_value: &BridgeValue,
+        _parent_value: &CapabilityValue,
         virtual_path: &str,
-        offset: u64,
-        limit: u64,
-    ) -> ForensicResult<(Vec<NodeEntry>, u64)> {
+        page: PageRequest,
+        cancellation: &CancellationToken,
+    ) -> CapabilityResult<Page<VirtualEntry>> {
+        ensure_not_cancelled(cancellation)?;
         if virtual_path.is_empty() {
-            // The hook's own root: the 6 AmCache categories, free (no parsing).
-            let total = CATEGORIES.len() as u64;
-            let entries = CATEGORIES
+            // The hook's own root: the AmCache categories, free (no parsing).
+            let categories = CATEGORIES
                 .iter()
-                .skip(offset as usize)
-                .take(limit as usize)
-                .map(|name| NodeEntry {
-                    name: Text::Borrowed(name),
-                    node_type: NodeType::Container,
-                    description: None,
-                })
+                .map(|name| VirtualEntry::container(*name))
                 .collect();
-            return Ok((entries, total));
+            return Ok(Page::from_vec(categories, page));
         }
 
-        self.category_entries(virtual_path, offset, limit)?
-            .ok_or_else(|| {
-                ForensicError::other(
-                    "AmcacheHook",
-                    format!("unknown AmCache category: {virtual_path}"),
-                )
-            })
+        let (entries, total) = self
+            .category_entries(virtual_path, page.offset, page.limit)
+            .map_err(amcache_error)?
+            .ok_or_else(|| not_found(format!("unknown AmCache category: {virtual_path}")))?;
+        Ok(Page::with_total(entries, total, page.offset))
     }
 
-    fn read_virtual(&self, _parent_path: &str, virtual_child: &str) -> ForensicResult<BridgeValue> {
-        let (category, idx) = virtual_child.split_once('/').ok_or_else(|| {
-            ForensicError::other(
-                "AmcacheHook",
-                format!("cannot read AmCache category: {virtual_child}"),
-            )
-        })?;
-        let idx: usize = idx.parse().map_err(|_| {
-            ForensicError::other("AmcacheHook", format!("invalid record index: {idx}"))
-        })?;
-        self.record_value(category, idx)?.ok_or_else(|| {
-            ForensicError::other("AmcacheHook", format!("record not found: {virtual_child}"))
+    fn read_virtual(
+        &self,
+        _parent_path: &str,
+        virtual_path: &str,
+        cancellation: &CancellationToken,
+    ) -> CapabilityResult<ResourceContent> {
+        ensure_not_cancelled(cancellation)?;
+        let (category, idx) = virtual_path
+            .split_once('/')
+            .ok_or_else(|| not_found(format!("cannot read AmCache category: {virtual_path}")))?;
+        let idx: usize = idx
+            .parse()
+            .map_err(|_| not_found(format!("invalid record index: {idx}")))?;
+        let value = self
+            .record_value(category, idx)
+            .map_err(amcache_error)?
+            .ok_or_else(|| not_found(format!("record not found: {virtual_path}")))?;
+        Ok(ResourceContent::Structured {
+            value,
+            media_type: None,
         })
     }
 
@@ -260,20 +284,29 @@ impl ProviderHook for AmcacheHook {
         &self,
         _parent_path: &str,
         virtual_path: &str,
-    ) -> ForensicResult<BTreeMap<Text, BridgeValue>> {
-        let mut map = BTreeMap::new();
-        if let Some(count) = self.category_count(virtual_path)? {
-            map.insert(Text::Borrowed("count"), BridgeValue::U64(count));
+        cancellation: &CancellationToken,
+    ) -> CapabilityResult<ResourceMetadata> {
+        ensure_not_cancelled(cancellation)?;
+        let mut values = BTreeMap::new();
+        if let Some(count) = self.category_count(virtual_path).map_err(amcache_error)? {
+            values.insert(Text::Borrowed("count"), CapabilityValue::U64(count));
         }
-        Ok(map)
+        Ok(ResourceMetadata {
+            values,
+            ..ResourceMetadata::default()
+        })
     }
 }
 
+/// The `VfsProvider`'s descriptor ID, which the bridge addresses it by.
+const FILESYSTEM: &str = "filesystem";
+
 /// Everything a UI would do on load: list providers, walk the dummy
 /// filesystem down to the hive, read it as a raw file, then re-explore the
-/// same path as a parsed AmCache tree.
-fn simulate_ui(client: BridgeClient) -> ForensicResult<()> {
-    println!("providers: {:?}", client.list_providers()?);
+/// same file's `[amcache]` child as a parsed AmCache tree.
+fn simulate_ui(client: BridgeClient) -> CapabilityResult<()> {
+    let providers: Vec<String> = client.list_providers()?.into_iter().map(|p| p.id).collect();
+    println!("providers: {providers:?}");
 
     for dir in [
         "",
@@ -281,60 +314,53 @@ fn simulate_ui(client: BridgeClient) -> ForensicResult<()> {
         "Windows/AppCompat",
         "Windows/AppCompat/Programs",
     ] {
-        match client.children("Filesystem", dir)? {
-            BridgeResponse::Children { entries, total, .. } => {
-                let names: Vec<&str> = entries.iter().map(|e| e.name.as_ref()).collect();
-                println!("children(\"{dir}\") -> total={total} {names:?}");
-            }
-            other => println!("children(\"{dir}\") -> unexpected response: {other:?}"),
-        }
+        let page = client.children(FILESYSTEM, dir)?;
+        let names: Vec<&str> = page.entries.iter().map(|e| e.name.as_str()).collect();
+        println!("children(\"{dir}\") -> total={} {names:?}", page.total);
     }
 
     // Leaf side: read the hive like any other file.
-    match client.read("Filesystem", AMCACHE_PATH)? {
-        BridgeResponse::Value {
-            value: BridgeValue::Binary(bytes),
-            ..
-        } => {
-            println!(
-                "read(\"{AMCACHE_PATH}\") -> {} bytes, magic={:?}",
-                bytes.len(),
-                String::from_utf8_lossy(&bytes[..4.min(bytes.len())])
-            );
-        }
-        other => println!("read(\"{AMCACHE_PATH}\") -> unexpected response: {other:?}"),
+    match client.read(FILESYSTEM, AMCACHE_PATH)? {
+        ResourceContent::Bytes { data, .. } => println!(
+            "read(\"{AMCACHE_PATH}\") -> {} bytes, magic={:?}",
+            data.len(),
+            String::from_utf8_lossy(&data[..4.min(data.len())])
+        ),
+        other => println!("read(\"{AMCACHE_PATH}\") -> unexpected content: {other:?}"),
     }
 
-    // Node side: the very same path also has children.
-    match client.children("Filesystem", AMCACHE_PATH)? {
-        BridgeResponse::Children { entries, total, .. } => {
-            let names: Vec<&str> = entries.iter().map(|e| e.name.as_ref()).collect();
-            println!("children(\"{AMCACHE_PATH}\") -> total={total} {names:?}");
-        }
-        other => println!("children(\"{AMCACHE_PATH}\") -> unexpected response: {other:?}"),
-    }
+    // Node side: the very same file also lists the hook's `[amcache]` child.
+    let page = client.children(FILESYSTEM, AMCACHE_PATH)?;
+    let names: Vec<&str> = page.entries.iter().map(|e| e.name.as_str()).collect();
+    println!(
+        "children(\"{AMCACHE_PATH}\") -> total={} {names:?}",
+        page.total
+    );
 
-    let applications_path = format!("{AMCACHE_PATH}/Applications");
-    match client.children("Filesystem", &applications_path)? {
-        BridgeResponse::Children { entries, total, .. } => {
-            println!(
-                "children(\"{applications_path}\") -> total={total} first={:?}",
-                entries.first().map(|e| e.name.as_ref())
-            );
-        }
-        other => println!("children(\"{applications_path}\") -> unexpected response: {other:?}"),
-    }
+    let hook_root = format!("{AMCACHE_PATH}/[amcache]");
+    let page = client.children(FILESYSTEM, &hook_root)?;
+    let names: Vec<&str> = page.entries.iter().map(|e| e.name.as_str()).collect();
+    println!(
+        "children(\"{hook_root}\") -> total={} {names:?}",
+        page.total
+    );
+
+    let applications_path = format!("{hook_root}/Applications");
+    let page = client.children(FILESYSTEM, &applications_path)?;
+    println!(
+        "children(\"{applications_path}\") -> total={} first={:?}",
+        page.total,
+        page.entries.first().map(|e| e.name.as_str())
+    );
 
     let first_app_path = format!("{applications_path}/0");
-    match client.read("Filesystem", &first_app_path)? {
-        BridgeResponse::Value { value, .. } => println!("read(\"{first_app_path}\") -> {value:?}"),
-        other => println!("read(\"{first_app_path}\") -> unexpected response: {other:?}"),
-    }
+    let content = client.read(FILESYSTEM, &first_app_path)?;
+    println!("read(\"{first_app_path}\") -> {content:?}");
 
     Ok(())
 }
 
-fn main() -> ForensicResult<()> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut in_memory_fs = InMemoryVirtualFileSystem::new();
     in_memory_fs.add_file(
         "Users/alice/Desktop/notes.txt",
@@ -373,12 +399,11 @@ fn main() -> ForensicResult<()> {
     // Nothing is parsed yet at this point — a category is only enumerated,
     // and only as many records as requested, when the bridge actually
     // receives a request that reaches into it (see `AmcacheHook` above).
-    let mut vfs_provider = VfsProvider::new(fs); // defaults to name "Filesystem"
-    vfs_provider.add_hook(Box::new(AmcacheHook { amcache }));
+    let provider = HookedProvider::new(VfsProvider::new(fs)).with_hook(AmcacheHook { amcache })?;
 
     let client = ForensicBridgeBuilder::new()
-        .add_provider(vfs_provider)
-        .spawn();
+        .add_provider(provider)
+        .spawn()?;
 
     // A dedicated thread stands in for a UI: it only ever talks to the
     // bridge through the cloneable `BridgeClient` handle, same as a real

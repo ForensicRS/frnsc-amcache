@@ -1,8 +1,9 @@
 use std::collections::BTreeMap;
 
+use forensic_rs::capabilities::CapabilityValue;
 use forensic_rs::prelude::*;
 
-use super::{read_value_string_or_empty, read_value_u32_or_empty, timestamp_to_bridge_value};
+use super::{read_value_string_or_empty, read_value_u32_or_empty, timestamp_to_capability_value};
 
 /// This event sends basic metadata about a device container (such as a monitor or printer as opposed to a Plug and Play device).
 ///
@@ -40,67 +41,70 @@ pub struct InventoryDeviceContainer {
     /// Last write timestamp
     pub timestamp: Option<ForensicTimestamp>,
 }
-impl From<&InventoryDeviceContainer> for BridgeValue {
+impl From<&InventoryDeviceContainer> for CapabilityValue {
     fn from(dev: &InventoryDeviceContainer) -> Self {
         let mut map = BTreeMap::new();
         map.insert(
             Text::Borrowed("model_name"),
-            BridgeValue::Text(Text::Owned(dev.model_name.clone())),
+            CapabilityValue::Text(Text::Owned(dev.model_name.clone())),
         );
         map.insert(
             Text::Borrowed("friendly_name"),
-            BridgeValue::Text(Text::Owned(dev.friendly_name.clone())),
+            CapabilityValue::Text(Text::Owned(dev.friendly_name.clone())),
         );
         map.insert(
             Text::Borrowed("model_number"),
-            BridgeValue::Text(Text::Owned(dev.model_number.clone())),
+            CapabilityValue::Text(Text::Owned(dev.model_number.clone())),
         );
         map.insert(
             Text::Borrowed("manufacturer"),
-            BridgeValue::Text(Text::Owned(dev.manufacturer.clone())),
+            CapabilityValue::Text(Text::Owned(dev.manufacturer.clone())),
         );
         map.insert(
             Text::Borrowed("model_id"),
-            BridgeValue::Text(Text::Owned(dev.model_id.clone())),
+            CapabilityValue::Text(Text::Owned(dev.model_id.clone())),
         );
         map.insert(
             Text::Borrowed("primary_category"),
-            BridgeValue::Text(Text::Owned(dev.primary_category.clone())),
+            CapabilityValue::Text(Text::Owned(dev.primary_category.clone())),
         );
         map.insert(
             Text::Borrowed("categories"),
-            BridgeValue::Text(Text::Owned(dev.categories.clone())),
+            CapabilityValue::Text(Text::Owned(dev.categories.clone())),
         );
         map.insert(
             Text::Borrowed("is_machine_container"),
-            BridgeValue::U64(dev.is_machine_container as u64),
+            CapabilityValue::U64(dev.is_machine_container as u64),
         );
         map.insert(
             Text::Borrowed("discovery_method"),
-            BridgeValue::U64(dev.discovery_method as u64),
+            CapabilityValue::U64(dev.discovery_method as u64),
         );
         map.insert(
             Text::Borrowed("is_connected"),
-            BridgeValue::U64(dev.is_connected as u64),
+            CapabilityValue::U64(dev.is_connected as u64),
         );
         map.insert(
             Text::Borrowed("is_active"),
-            BridgeValue::U64(dev.is_active as u64),
+            CapabilityValue::U64(dev.is_active as u64),
         );
         map.insert(
             Text::Borrowed("is_paired"),
-            BridgeValue::U64(dev.is_paired as u64),
+            CapabilityValue::U64(dev.is_paired as u64),
         );
         map.insert(
             Text::Borrowed("is_networked"),
-            BridgeValue::U64(dev.is_networked as u64),
+            CapabilityValue::U64(dev.is_networked as u64),
         );
-        map.insert(Text::Borrowed("state"), BridgeValue::U64(dev.state as u64));
+        map.insert(
+            Text::Borrowed("state"),
+            CapabilityValue::U64(dev.state as u64),
+        );
         map.insert(
             Text::Borrowed("timestamp"),
-            timestamp_to_bridge_value(dev.timestamp),
+            timestamp_to_capability_value(dev.timestamp),
         );
-        BridgeValue::Map(map)
+        CapabilityValue::Object(map)
     }
 }
 
